@@ -2,7 +2,6 @@ package com.example.bookingmovietickets;
 
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageView;
@@ -42,7 +41,7 @@ public class ProfileActivity extends AppCompatActivity {
         }
 
         bindViews();
-        setupUserInfo();
+        setupEditProfileListeners();
         setupAdminSection();
         setupSettingsRows();
         setupLogout();
@@ -52,7 +51,8 @@ public class ProfileActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        setupUserInfo(); // Tự động load lại dữ liệu mới khi quay lại từ EditProfileActivity
+        // Tự động nạp và cập nhật lại dữ liệu mỗi khi mở/quay lại màn hình Profile
+        setupUserInfo();
     }
 
     private void bindViews() {
@@ -105,15 +105,21 @@ public class ProfileActivity extends AppCompatActivity {
             if (ivAvatarProfile != null) ivAvatarProfile.setVisibility(View.GONE);
             tvAvatar.setText(String.valueOf(fullName.charAt(0)).toUpperCase());
         }
-
+        // Hiện/ẩn huy hiệu Admin và khu vực Quản trị viên theo quyền hạn
         if (tvRoleBadge != null) {
             tvRoleBadge.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
         }
+        int adminVisibility = isAdmin ? View.VISIBLE : View.GONE;
+        if (layoutAdminSection != null) layoutAdminSection.setVisibility(adminVisibility);
+        if (labelAdmin != null) labelAdmin.setVisibility(adminVisibility);
+    }
 
+    private void setupEditProfileListeners() {
+        View.OnClickListener openEditListener = v -> openEditProfile();
         View btnEdit = findViewById(R.id.btn_edit_profile);
-        if (btnEdit != null) btnEdit.setOnClickListener(v -> openEditProfile());
-        if (tvAvatar != null) tvAvatar.setOnClickListener(v -> openEditProfile());
-        if (ivAvatarProfile != null) ivAvatarProfile.setOnClickListener(v -> openEditProfile());
+        if (btnEdit != null) btnEdit.setOnClickListener(openEditListener);
+        if (tvAvatar != null) tvAvatar.setOnClickListener(openEditListener);
+        if (ivAvatarProfile != null) ivAvatarProfile.setOnClickListener(openEditListener);
     }
 
     private void openEditProfile() {
@@ -122,12 +128,6 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     private void setupAdminSection() {
-        int visibility = isAdmin ? View.VISIBLE : View.GONE;
-        if (layoutAdminSection != null) layoutAdminSection.setVisibility(visibility);
-        if (labelAdmin != null) labelAdmin.setVisibility(visibility);
-
-        if (!isAdmin) return;
-
         View rowDashboard = findViewById(R.id.row_dashboard);
         if (rowDashboard != null) {
             rowDashboard.setOnClickListener(v -> {

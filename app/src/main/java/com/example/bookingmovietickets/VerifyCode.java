@@ -158,6 +158,7 @@ public class VerifyCode extends AppCompatActivity {
             final int index = i;
             if (otpBoxes[i] == null) continue;
 
+            // nhấn xong qua phải
             otpBoxes[i].addTextChangedListener(new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -173,6 +174,7 @@ public class VerifyCode extends AppCompatActivity {
                 public void afterTextChanged(Editable s) {}
             });
 
+            // xoá thì lùi
             otpBoxes[i].setOnKeyListener((v, keyCode, event) -> {
                 if (keyCode == KeyEvent.KEYCODE_DEL && event.getAction() == KeyEvent.ACTION_DOWN) {
                     if (otpBoxes[index].getText().toString().isEmpty() && index > 0) {

@@ -131,7 +131,7 @@ public class ChangePasswordActivity extends AppCompatActivity {
             });
         }
     }
-
+    // ??
     private void toggleVisibility(EditText editText, ImageView toggleIcon, boolean isVisible) {
         if (isVisible) {
             editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
@@ -186,6 +186,7 @@ public class ChangePasswordActivity extends AppCompatActivity {
         }
     }
 
+    // ??
     private void setupEvents() {
         if (btnBack != null) {
             btnBack.setOnClickListener(v -> closeActivity());

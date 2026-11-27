@@ -43,8 +43,8 @@ public class BannerAdapter extends RecyclerView.Adapter<BannerAdapter.BannerView
         holder.tvTitle.setText(banner.getTitle());
         holder.tvSubtitle.setText(banner.getSubtitle());
 
-        // Tải ảnh poster nền cho banner qua Glide
-        if (banner.getPosterUrl() != null && !banner.getPosterUrl().isEmpty()) {
+        // 1. Tải ảnh poster: Dùng hàm hasPoster() mới tạo bên Banner.java
+        if (banner.hasPoster()) {
             Glide.with(holder.itemView.getContext())
                     .load(banner.getPosterUrl())
                     .centerCrop()
@@ -53,25 +53,20 @@ public class BannerAdapter extends RecyclerView.Adapter<BannerAdapter.BannerView
             holder.imgBannerPoster.setImageResource(R.color.color_poster_placeholder);
         }
 
-        holder.btnDetail.setPaintFlags(
-                holder.btnDetail.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-
-        holder.btnDetail.setOnClickListener(v -> {
+        // 2. Bắt sự kiện bấm vào nút hoặc bấm cả banner: dùng chung 1 listener ngắn gọn
+        View.OnClickListener clickListener = v -> {
             if (listener != null) {
                 listener.onBannerClick(banner);
             }
-        });
-
-        holder.itemView.setOnClickListener(v -> {
-            if (listener != null) {
-                listener.onBannerClick(banner);
-            }
-        });
+        };
+        holder.btnDetail.setOnClickListener(clickListener);
+        holder.itemView.setOnClickListener(clickListener);
     }
 
     @Override
     public int getItemCount() {
-        return bannerList.size();
+        // Phòng thủ: nếu danh sách null thì trả về 0, không bao giờ lo văng app
+        return bannerList != null ? bannerList.size() : 0;
     }
 
     static class BannerViewHolder extends RecyclerView.ViewHolder {
@@ -85,6 +80,10 @@ public class BannerAdapter extends RecyclerView.Adapter<BannerAdapter.BannerView
             tvTitle = itemView.findViewById(R.id.tv_banner_title);
             tvSubtitle = itemView.findViewById(R.id.tv_banner_subtitle);
             btnDetail = itemView.findViewById(R.id.btn_banner_detail);
+
+            // Gạch chân chữ "Xem chi tiết" đặt ở đây để chỉ chạy 1 lần duy nhất, tối ưu CPU
+            btnDetail.setPaintFlags(btnDetail.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
         }
     }
 }
+

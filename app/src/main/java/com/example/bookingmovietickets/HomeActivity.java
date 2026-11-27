@@ -67,8 +67,7 @@ public class HomeActivity extends AppCompatActivity {
         }
 
         bindViews();
-        loadDummyData();
-        setupHeader();
+        initData();
         setupBanner();
         setupTabs();
         setupMovieList();
@@ -83,6 +82,7 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Cập nhật thông tin User & Avatar mỗi khi quay lại màn hình
         setupHeader();
     }
 
@@ -99,15 +99,8 @@ public class HomeActivity extends AppCompatActivity {
         btnFilter = findViewById(R.id.btn_filter);
     }
 
-    private void loadDummyData() {
+    private void initData() {
         bannerList = new ArrayList<>();
-        bannerList.add(new Banner("HOT PHIM THÁNG", "LẬT MẶT 7: ONE WISH",
-                "Gia đình, Tâm lý, Hài • 138p"));
-        bannerList.add(new Banner("HOT PHIM THÁNG", "LẬT MẶT 7: ONE WISH",
-                "Gia đình, Tâm lý, Hài • 138p"));
-        bannerList.add(new Banner("HOT PHIM THÁNG", "LẬT MẶT 7: ONE WISH",
-                "Gia đình, Tâm lý, Hài • 138p"));
-
         nowShowingList = new ArrayList<>();
         comingSoonList = new ArrayList<>();
     }
@@ -283,6 +276,10 @@ public class HomeActivity extends AppCompatActivity {
                     if (list != null) {
                         comingSoonList.clear();
                         comingSoonList.addAll(list);
+                        // Nếu người dùng đang đứng ở Tab Sắp chiếu thì cập nhật hiển thị ngay
+                        if (!isCurrentNowShowingTab && movieAdapter != null) {
+                            movieAdapter.updateData(comingSoonList);
+                        }
                     }
                 }
             }
@@ -391,15 +388,18 @@ public class HomeActivity extends AppCompatActivity {
             tabNowShowing.setTextColor(getColor(android.R.color.white));
             tabComingSoon.setBackgroundResource(R.drawable.bg_tab_inactive);
             tabComingSoon.setTextColor(getColor(R.color.color_tab_inactive_text));
-            movieAdapter = new MovieAdapter(nowShowingList, this::openMovieDetail);
+            if (movieAdapter != null) {
+                movieAdapter.updateData(nowShowingList);
+            }
         } else {
             tabComingSoon.setBackgroundResource(R.drawable.bg_tab_active);
             tabComingSoon.setTextColor(getColor(android.R.color.white));
             tabNowShowing.setBackgroundResource(R.drawable.bg_tab_inactive);
             tabNowShowing.setTextColor(getColor(R.color.color_tab_inactive_text));
-            movieAdapter = new MovieAdapter(comingSoonList, this::openMovieDetail);
+            if (movieAdapter != null) {
+                movieAdapter.updateData(comingSoonList);
+            }
         }
-        rvMovies.setAdapter(movieAdapter);
     }
 
     private void setupMovieList() {

@@ -167,6 +167,7 @@ public class EditProfileActivity extends AppCompatActivity {
             public void onResponse(Call<AvatarResponse> call, Response<AvatarResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
                     AvatarResponse avatarRes = response.body();
+                    // link ảnh mới 
                     String newAvatarUrl = avatarRes.getAvatar_url();
 
                     if (newAvatarUrl != null && !newAvatarUrl.isEmpty()) {

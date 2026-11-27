@@ -68,6 +68,6 @@ public interface ApiService {
     Call<MovieResponse> filterMovies(
         @Query("status") String status,
         @Query("genre") String genre,
-        @Query("year") Integer year
+        @Query("year") Integer year2
     );
 }
