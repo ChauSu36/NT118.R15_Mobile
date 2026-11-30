@@ -10,6 +10,7 @@ import retrofit2.http.Header;
 import retrofit2.http.Multipart;
 import retrofit2.http.POST;
 import retrofit2.http.Part;
+import retrofit2.http.Path;
 import retrofit2.http.Query;
 
 public interface ApiService {
@@ -68,6 +69,18 @@ public interface ApiService {
     Call<MovieResponse> filterMovies(
         @Query("status") String status,
         @Query("genre") String genre,
-        @Query("year") Integer year2
+        @Query("year") Integer year
+    );
+
+    @GET("api/movies/{id}")
+    Call<MovieDetailResponse> getMovieDetail(@Path("id") int movieId);
+
+    @GET("api/reviews/movie/{movieId}")
+    Call<ReviewListResponse> getReviewsByMovie(@Path("movieId") int movieId);
+
+    @POST("api/reviews")
+    Call<CreateReviewResponse> createReview(
+        @Header("Authorization") String token,
+        @Body CreateReviewRequest request
     );
 }

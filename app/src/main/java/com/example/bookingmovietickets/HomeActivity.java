@@ -67,7 +67,8 @@ public class HomeActivity extends AppCompatActivity {
         }
 
         bindViews();
-        initData();
+        loadDummyData();
+        setupHeader();
         setupBanner();
         setupTabs();
         setupMovieList();
@@ -82,7 +83,6 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Cập nhật thông tin User & Avatar mỗi khi quay lại màn hình
         setupHeader();
     }
 
@@ -99,8 +99,11 @@ public class HomeActivity extends AppCompatActivity {
         btnFilter = findViewById(R.id.btn_filter);
     }
 
-    private void initData() {
+    private void loadDummyData() {
         bannerList = new ArrayList<>();
+        bannerList.add(new Banner("HOT PHIM THÁNG", "LẬT MẶT 7: ONE WISH",
+                "Gia đình, Tâm lý, Hài • 138p"));
+
         nowShowingList = new ArrayList<>();
         comingSoonList = new ArrayList<>();
     }
@@ -247,16 +250,18 @@ public class HomeActivity extends AppCompatActivity {
                         nowShowingList.clear();
                         nowShowingList.addAll(list);
 
-                        // Cập nhật Banner top từ phim đang chiếu kèm posterUrl thật
+                        // Cập nhật Banner top từ phim đang chiếu kèm posterUrl và movieId thật
                         bannerList.clear();
                         for (int i = 0; i < Math.min(3, list.size()); i++) {
                             Movie m = list.get(i);
-                            bannerList.add(new Banner("HOT PHIM THÁNG", m.getTitle(), m.getGenreAndDuration(), m.getPosterUrl()));
+                            bannerList.add(new Banner(m.getMovieId(), "HOT PHIM THÁNG", m.getTitle(), m.getGenreAndDuration(), m.getPosterUrl()));
                         }
                         setupBanner();
 
                         // Hiển thị danh sách lên RecyclerView mặc định tab Đang chiếu
-                        switchTab(true);
+                        if (isCurrentNowShowingTab) {
+                            switchTab(true);
+                        }
                     }
                 }
             }
@@ -268,15 +273,18 @@ public class HomeActivity extends AppCompatActivity {
         });
 
         // 2. Gọi API lấy phim sắp chiếu (/api/movies/coming-soon)
+        fetchComingSoonMovies();
+    }
+
+    private void fetchComingSoonMovies() {
         ApiClient.getApiService().getComingSoonMovies().enqueue(new Callback<MovieResponse>() {
             @Override
             public void onResponse(Call<MovieResponse> call, Response<MovieResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
                     List<Movie> list = response.body().getDuLieu();
-                    if (list != null) {
+                    if (list != null && !list.isEmpty()) {
                         comingSoonList.clear();
                         comingSoonList.addAll(list);
-                        // Nếu người dùng đang đứng ở Tab Sắp chiếu thì cập nhật hiển thị ngay
                         if (!isCurrentNowShowingTab && movieAdapter != null) {
                             movieAdapter.updateData(comingSoonList);
                         }
@@ -286,7 +294,7 @@ public class HomeActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(Call<MovieResponse> call, Throwable t) {
-                // Không bắt buộc lỗi sắp chiếu
+                Toast.makeText(HomeActivity.this, "Lỗi tải phim sắp chiếu: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -332,6 +340,7 @@ public class HomeActivity extends AppCompatActivity {
 
     private void openMovieDetailFromBanner(Banner banner) {
         Intent intent = new Intent(HomeActivity.this, MovieDetailActivity.class);
+        intent.putExtra("EXTRA_MOVIE_ID", banner.getMovieId());
         intent.putExtra("EXTRA_MOVIE_TITLE", banner.getTitle());
         intent.putExtra("EXTRA_MOVIE_GENRE", banner.getSubtitle());
         intent.putExtra("EXTRA_MOVIE_RATING", "4.9");
@@ -368,6 +377,7 @@ public class HomeActivity extends AppCompatActivity {
     private void openMovieDetail(Movie movie) {
         Intent intent = new Intent(HomeActivity.this, MovieDetailActivity.class);
 
+        intent.putExtra("EXTRA_MOVIE_ID", movie.getMovieId());
         intent.putExtra("EXTRA_MOVIE_TITLE", movie.getTitle());
         intent.putExtra("EXTRA_MOVIE_GENRE", movie.getGenreAndDuration());
         intent.putExtra("EXTRA_MOVIE_RATING", movie.getRating());
@@ -396,7 +406,10 @@ public class HomeActivity extends AppCompatActivity {
             tabComingSoon.setTextColor(getColor(android.R.color.white));
             tabNowShowing.setBackgroundResource(R.drawable.bg_tab_inactive);
             tabNowShowing.setTextColor(getColor(R.color.color_tab_inactive_text));
-            if (movieAdapter != null) {
+
+            if (comingSoonList.isEmpty()) {
+                fetchComingSoonMovies();
+            } else if (movieAdapter != null) {
                 movieAdapter.updateData(comingSoonList);
             }
         }

@@ -234,11 +234,12 @@
                     android:layout_width="130dp"
                     android:layout_height="130dp">
 
-                    <View
+                    <ImageView
                         android:id="@+id/iv_qr_placeholder"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:background="@drawable/bg_qr_placeholder" />
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/qr_bank" />
                 </FrameLayout>
 
                 <TextView
