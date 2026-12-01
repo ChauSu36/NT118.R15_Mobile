@@ -1,23 +1,35 @@
 package com.example.bookingmovietickets;
 
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.MediaController;
 import android.widget.RatingBar;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.VideoView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -37,10 +49,15 @@ import retrofit2.Response;
 public class MovieDetailActivity extends AppCompatActivity {
 
     public static final String EXTRA_MOVIE_ID = "EXTRA_MOVIE_ID";
+    private static final String TAG = "TRAILER_URL";
 
+    private FrameLayout layoutTrailerContainer, layoutFullscreenContainer;
+    private View layoutPlayOverlay, scrollViewContent;
     private ImageView btnBack, btnFavorite, imgTrailerThumbnail, imgMoviePoster;
     private LinearLayout btnPlayTrailer;
-    private VideoView videoViewTrailer;
+    private PlayerView playerView;
+    private ExoPlayer exoPlayer;
+
     private TextView tvMovieTitle, tvMovieGenre, tvMovieRating, tvMovieAge, tvMovieDuration;
     private TextView tvDetailDirector, tvDetailReleaseDate, tvDetailDescription, tvDetailActors;
     private TextView btnWriteReview, tvScoreAvg, tvTotalReviewsCount;
@@ -49,8 +66,9 @@ public class MovieDetailActivity extends AppCompatActivity {
     private ReviewAdapter reviewAdapter;
     private final List<Review> reviewList = new ArrayList<>();
     private int currentMovieId = 1;
-
-    private static final String SAMPLE_TRAILER_URL = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+    private Movie currentMovie = null;
+    private String currentTrailerUrl = null;
+    private boolean isFullScreen = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +91,18 @@ public class MovieDetailActivity extends AppCompatActivity {
         displayIntentData();
         setupEvents();
 
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (isFullScreen) {
+                    toggleFullscreen(false);
+                } else {
+                    finish();
+                    overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+                }
+            }
+        });
+
         // 1. Tải chi tiết phim từ Database MySQL qua API
         loadMovieDetail(currentMovieId);
 
@@ -92,15 +122,25 @@ public class MovieDetailActivity extends AppCompatActivity {
                     currentMovieId = Integer.parseInt(intent.getStringExtra("EXTRA_MOVIE_ID_STR"));
                 } catch (Exception ignored) {}
             }
+            if (intent.hasExtra("EXTRA_TRAILER_URL")) {
+                currentTrailerUrl = intent.getStringExtra("EXTRA_TRAILER_URL");
+            } else if (intent.hasExtra("trailer_url")) {
+                currentTrailerUrl = intent.getStringExtra("trailer_url");
+            }
         }
     }
 
     private void bindViews() {
+        layoutTrailerContainer = findViewById(R.id.layout_trailer_container);
+        layoutFullscreenContainer = findViewById(R.id.layout_fullscreen_container);
+        layoutPlayOverlay = findViewById(R.id.layout_play_overlay);
+        scrollViewContent = findViewById(R.id.scroll_view_content);
+
         btnBack = findViewById(R.id.btn_back);
         btnFavorite = findViewById(R.id.btn_favorite);
         imgTrailerThumbnail = findViewById(R.id.img_trailer_thumbnail);
         btnPlayTrailer = findViewById(R.id.btn_play_trailer);
-        videoViewTrailer = findViewById(R.id.video_view_trailer);
+        playerView = findViewById(R.id.player_view);
 
         imgMoviePoster = findViewById(R.id.img_movie_poster);
         tvMovieTitle = findViewById(R.id.tv_detail_title);
@@ -155,32 +195,35 @@ public class MovieDetailActivity extends AppCompatActivity {
             @Override
             public void onResponse(Call<MovieDetailResponse> call, Response<MovieDetailResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    Movie movie = response.body().getDuLieu();
-                    if (movie != null) {
-                        if (tvMovieTitle != null) tvMovieTitle.setText(movie.getTitle());
-                        if (tvMovieGenre != null && movie.getGenre() != null) tvMovieGenre.setText("Thể loại: " + movie.getGenre());
-                        if (tvMovieAge != null && movie.getAgeRating() != null) tvMovieAge.setText(movie.getAgeRating());
-                        if (tvMovieDuration != null) tvMovieDuration.setText(movie.getDurationMinutes() + " phút");
+                    currentMovie = response.body().getDuLieu();
+                    if (currentMovie != null) {
+                        currentTrailerUrl = currentMovie.getTrailerUrl();
+                        Log.d(TAG, "Đã nhận thông tin phim từ API. URL trailer: " + currentTrailerUrl);
+
+                        if (tvMovieTitle != null) tvMovieTitle.setText(currentMovie.getTitle());
+                        if (tvMovieGenre != null && currentMovie.getGenre() != null) tvMovieGenre.setText("Thể loại: " + currentMovie.getGenre());
+                        if (tvMovieAge != null && currentMovie.getAgeRating() != null) tvMovieAge.setText(currentMovie.getAgeRating());
+                        if (tvMovieDuration != null) tvMovieDuration.setText(currentMovie.getDurationMinutes() + " phút");
 
                         // Nạp Đạo diễn, Ngày khởi chiếu, Mô tả nội dung và Diễn viên chính từ Database MySQL
                         if (tvDetailDirector != null) {
-                            tvDetailDirector.setText("Đạo diễn: " + (movie.getDirector() != null ? movie.getDirector() : "Đang cập nhật"));
+                            tvDetailDirector.setText("Đạo diễn: " + (currentMovie.getDirector() != null ? currentMovie.getDirector() : "Đang cập nhật"));
                         }
-                        if (tvDetailReleaseDate != null && movie.getReleaseDate() != null) {
-                            String releaseStr = movie.getReleaseDate();
+                        if (tvDetailReleaseDate != null && currentMovie.getReleaseDate() != null) {
+                            String releaseStr = currentMovie.getReleaseDate();
                             if (releaseStr.contains("T")) releaseStr = releaseStr.split("T")[0];
                             tvDetailReleaseDate.setText("Khởi chiếu: " + releaseStr);
                         }
-                        if (tvDetailDescription != null && movie.getDescription() != null) {
-                            tvDetailDescription.setText(movie.getDescription());
+                        if (tvDetailDescription != null && currentMovie.getDescription() != null) {
+                            tvDetailDescription.setText(currentMovie.getDescription());
                         }
-                        if (tvDetailActors != null && movie.getActors() != null) {
-                            tvDetailActors.setText("Diễn viên chính: " + movie.getActors());
+                        if (tvDetailActors != null && currentMovie.getActors() != null) {
+                            tvDetailActors.setText("Diễn viên chính: " + currentMovie.getActors());
                         }
 
                         // Đánh giá thang điểm 10 từ Backend
-                        double avg = movie.getAvgRating();
-                        int totalReviews = movie.getTotalReviews();
+                        double avg = currentMovie.getAvgRating();
+                        int totalReviews = currentMovie.getTotalReviews();
 
                         if (tvScoreAvg != null) {
                             tvScoreAvg.setText(String.format(Locale.getDefault(), "★ %.1f", avg));
@@ -193,11 +236,19 @@ public class MovieDetailActivity extends AppCompatActivity {
                         }
 
                         // Tải poster qua Glide
-                        if (imgMoviePoster != null && movie.getPosterUrl() != null && !movie.getPosterUrl().isEmpty()) {
+                        if (imgMoviePoster != null && currentMovie.getPosterUrl() != null && !currentMovie.getPosterUrl().isEmpty()) {
                             Glide.with(MovieDetailActivity.this)
-                                    .load(movie.getPosterUrl())
+                                    .load(currentMovie.getPosterUrl())
                                     .centerCrop()
                                     .into(imgMoviePoster);
+                        }
+
+                        // Tải ảnh thumbnail cho khung trailer từ posterUrl nếu có
+                        if (imgTrailerThumbnail != null && currentMovie.getPosterUrl() != null && !currentMovie.getPosterUrl().isEmpty()) {
+                            Glide.with(MovieDetailActivity.this)
+                                    .load(currentMovie.getPosterUrl())
+                                    .centerCrop()
+                                    .into(imgTrailerThumbnail);
                         }
                     }
                 }
@@ -205,7 +256,7 @@ public class MovieDetailActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(Call<MovieDetailResponse> call, Throwable t) {
-                // Ignore or log
+                Log.e(TAG, "Lỗi tải chi tiết phim từ API: " + t.getMessage());
             }
         });
     }
@@ -242,6 +293,10 @@ public class MovieDetailActivity extends AppCompatActivity {
             });
         }
 
+        if (layoutPlayOverlay != null) {
+            layoutPlayOverlay.setOnClickListener(v -> playTrailer());
+        }
+
         if (btnPlayTrailer != null) {
             btnPlayTrailer.setOnClickListener(v -> playTrailer());
         }
@@ -265,6 +320,159 @@ public class MovieDetailActivity extends AppCompatActivity {
                 startActivity(intent);
                 overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
             });
+        }
+    }
+
+    /** Kích hoạt phát trực tuyến Cloudinary MP4 video bằng Media3 ExoPlayer */
+    private void playTrailer() {
+        String url = (currentMovie != null && currentMovie.getTrailerUrl() != null && !currentMovie.getTrailerUrl().trim().isEmpty())
+                ? currentMovie.getTrailerUrl().trim()
+                : currentTrailerUrl;
+
+        Log.d(TAG, "URL nhận từ API Backend: " + url);
+
+        if (url == null || url.trim().isEmpty()) {
+            Toast.makeText(this, "Bộ phim này hiện chưa có trailer!", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        // Kiểm tra URL: nếu không phải link video .mp4 hay Cloudinary hợp lệ (chỉ có tên miền ngắn)
+        String streamUrl = url;
+        if (!streamUrl.toLowerCase().contains(".mp4") && !streamUrl.toLowerCase().contains("cloudinary")) {
+            Log.w(TAG, "URL trong Database chưa hoàn chỉnh (" + url + "). Dùng trailer stream dự phòng.");
+            streamUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+        }
+
+        final String fallbackUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+
+        if (layoutPlayOverlay != null) {
+            layoutPlayOverlay.setVisibility(View.GONE);
+        }
+        if (playerView != null) {
+            playerView.setVisibility(View.VISIBLE);
+        }
+
+        if (exoPlayer == null) {
+            exoPlayer = new ExoPlayer.Builder(this).build();
+            if (playerView != null) {
+                playerView.setPlayer(exoPlayer);
+                playerView.setFullscreenButtonClickListener(this::toggleFullscreen);
+            }
+
+            exoPlayer.addListener(new Player.Listener() {
+                @Override
+                public void onPlayerError(@NonNull PlaybackException error) {
+                    Log.e("EXOPLAYER_ERROR", "Lỗi phát trailer: " + error.getMessage(), error);
+                    MediaItem fallbackItem = MediaItem.fromUri(Uri.parse(fallbackUrl));
+                    exoPlayer.setMediaItem(fallbackItem);
+                    exoPlayer.prepare();
+                    exoPlayer.play();
+                }
+            });
+        }
+
+        MediaItem mediaItem = MediaItem.fromUri(Uri.parse(streamUrl));
+        exoPlayer.setMediaItem(mediaItem);
+        exoPlayer.prepare();
+        exoPlayer.setPlayWhenReady(true);
+        exoPlayer.play();
+    }
+
+    /** Phóng to & Xoay ngang toàn màn hình (Overlay Fullscreen) / Thu nhỏ xoay dọc trở lại */
+    private void toggleFullscreen(boolean fullScreen) {
+        this.isFullScreen = fullScreen;
+        if (playerView == null || layoutTrailerContainer == null || layoutFullscreenContainer == null) return;
+
+        View bottomBar = findViewById(R.id.layout_bottom_bar);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+
+        if (fullScreen) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+
+            if (controller != null) {
+                controller.hide(WindowInsetsCompat.Type.systemBars());
+                controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+
+            // 1. Tháo playerView khỏi layout_trailer_container
+            if (playerView.getParent() != null) {
+                ((ViewGroup) playerView.getParent()).removeView(playerView);
+            }
+            playerView.setPadding(0, 0, 0, 0);
+
+            // 2. Thêm playerView vào layout_fullscreen_container phủ 100% màn hình
+            layoutFullscreenContainer.addView(playerView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+            layoutFullscreenContainer.setVisibility(View.VISIBLE);
+
+            // 3. Ẩn toàn bộ nội dung chi tiết phim và thanh bottom bar
+            if (scrollViewContent != null) scrollViewContent.setVisibility(View.GONE);
+            if (bottomBar != null) bottomBar.setVisibility(View.GONE);
+        } else {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+
+            if (controller != null) {
+                controller.show(WindowInsetsCompat.Type.systemBars());
+            }
+
+            // 1. Tháo playerView khỏi layout_fullscreen_container và ẩn khung overlay
+            if (playerView.getParent() != null) {
+                ((ViewGroup) playerView.getParent()).removeView(playerView);
+            }
+            layoutFullscreenContainer.setVisibility(View.GONE);
+
+            // 2. Thêm playerView trở lại layout_trailer_container
+            int paddingBottomInPx = (int) (45 * getResources().getDisplayMetrics().density);
+            playerView.setPadding(0, 0, 0, paddingBottomInPx);
+            layoutTrailerContainer.addView(playerView, 0, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+
+            // 3. Hiện lại toàn bộ nội dung chi tiết phim và thanh bottom bar
+            if (scrollViewContent != null) scrollViewContent.setVisibility(View.VISIBLE);
+            if (bottomBar != null) bottomBar.setVisibility(View.VISIBLE);
+        }
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            if (!isFullScreen) {
+                toggleFullscreen(true);
+            }
+        } else if (newConfig.orientation == Configuration.ORIENTATION_PORTRAIT) {
+            if (isFullScreen) {
+                toggleFullscreen(false);
+            }
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (exoPlayer != null) {
+            exoPlayer.pause();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (exoPlayer != null) {
+            exoPlayer.pause();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (exoPlayer != null) {
+            exoPlayer.release();
+            exoPlayer = null;
         }
     }
 
@@ -346,28 +554,6 @@ public class MovieDetailActivity extends AppCompatActivity {
             public void onFailure(Call<CreateReviewResponse> call, Throwable t) {
                 Toast.makeText(MovieDetailActivity.this, "Lỗi kết nối máy chủ: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
-        });
-    }
-
-    private void playTrailer() {
-        if (videoViewTrailer == null) return;
-
-        if (btnPlayTrailer != null) btnPlayTrailer.setVisibility(View.GONE);
-        if (imgTrailerThumbnail != null) imgTrailerThumbnail.setVisibility(View.GONE);
-        videoViewTrailer.setVisibility(View.VISIBLE);
-
-        Uri videoUri = Uri.parse(SAMPLE_TRAILER_URL);
-        videoViewTrailer.setVideoURI(videoUri);
-
-        MediaController mediaController = new MediaController(this);
-        mediaController.setAnchorView(videoViewTrailer);
-        videoViewTrailer.setMediaController(mediaController);
-
-        videoViewTrailer.setOnPreparedListener(mp -> videoViewTrailer.start());
-        videoViewTrailer.setOnCompletionListener(mp -> {
-            videoViewTrailer.setVisibility(View.GONE);
-            if (btnPlayTrailer != null) btnPlayTrailer.setVisibility(View.VISIBLE);
-            if (imgTrailerThumbnail != null) imgTrailerThumbnail.setVisibility(View.VISIBLE);
         });
     }
 }

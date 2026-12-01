@@ -7,6 +7,7 @@
     android:background="#F5F5F7">
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_view_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_above="@id/layout_bottom_bar">
@@ -16,54 +17,68 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <!-- 1. KHU VỰC BANNER TRAILER (NỀN ĐEN) -->
+            <!-- 1. KHU VỰC BANNER TRAILER (NỀN ĐEN + MEDIA3 EXOPLAYER) -->
             <FrameLayout
                 android:id="@+id/layout_trailer_container"
                 android:layout_width="match_parent"
-                android:layout_height="240dp"
+                android:layout_height="260dp"
                 android:background="#121212">
 
-                <VideoView
-                    android:id="@+id/video_view_trailer"
+                <androidx.media3.ui.PlayerView
+                    android:id="@+id/player_view"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:layout_gravity="center"
-                    android:visibility="gone" />
+                    android:paddingBottom="45dp"
+                    android:clipToPadding="false"
+                    android:visibility="gone"
+                    app:surface_type="texture_view"
+                    app:resize_mode="fit"
+                    app:show_buffering="when_playing"
+                    app:show_fastforward_button="true"
+                    app:show_rewind_button="true"
+                    app:use_controller="true" />
 
-                <ImageView
-                    android:id="@+id/img_trailer_thumbnail"
+                <FrameLayout
+                    android:id="@+id/layout_play_overlay"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="centerCrop"
-                    android:src="@android:color/black"
-                    android:contentDescription="Trailer Thumbnail" />
-
-                <LinearLayout
-                    android:id="@+id/btn_play_trailer"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:gravity="center"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:orientation="vertical">
+                    android:layout_height="match_parent">
 
                     <ImageView
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
-                        android:src="@android:drawable/ic_media_play"
-                        app:tint="#D32F2F"
-                        android:contentDescription="Play Icon" />
+                        android:id="@+id/img_trailer_thumbnail"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:src="@android:color/black"
+                        android:contentDescription="Trailer Thumbnail" />
 
-                    <TextView
+                    <LinearLayout
+                        android:id="@+id/btn_play_trailer"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="XEM TRAILER"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
+                            android:src="@android:drawable/ic_media_play"
+                            app:tint="#D32F2F"
+                            android:contentDescription="Play Icon" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="XEM TRAILER"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </FrameLayout>
 
                 <ImageView
                     android:id="@+id/btn_back"
@@ -390,5 +405,14 @@
             android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>
+
+    <!-- Khung chứa Trình phát Video Toàn Màn Hình (Fullscreen Container) -->
+    <FrameLayout
+        android:id="@+id/layout_fullscreen_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:elevation="20dp"
+        android:visibility="gone" />
 
 </RelativeLayout>

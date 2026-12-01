@@ -31,7 +31,7 @@ public class Movie {
     @SerializedName("poster_url")
     private String posterUrl;
 
-    @SerializedName("trailer_url")
+    @SerializedName(value = "trailer_url", alternate = {"trailerUrl", "trailer", "link_trailer"})
     private String trailerUrl;
 
     @SerializedName("age_rating")
