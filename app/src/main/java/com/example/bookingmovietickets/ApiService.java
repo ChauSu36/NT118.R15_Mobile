@@ -83,4 +83,11 @@ public interface ApiService {
         @Header("Authorization") String token,
         @Body CreateReviewRequest request
     );
+
+    @GET("api/showtimes")
+    Call<ShowtimeResponse> getShowtimes(
+        @Query("movie_id") Integer movieId,
+        @Query("cinema_id") Integer cinemaId,
+        @Query("date") String date
+    );
 }
