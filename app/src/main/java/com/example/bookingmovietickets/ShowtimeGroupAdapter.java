@@ -4,11 +4,14 @@ import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.bumptech.glide.Glide;
 
 import java.util.List;
 
@@ -45,10 +48,33 @@ public class ShowtimeGroupAdapter extends RecyclerView.Adapter<ShowtimeGroupAdap
         String subtitle = "";
         if (group.getCinemaAddress() != null) {
             subtitle = "📍 " + group.getCinemaAddress() + " • Gần bạn (1.2 km)";
-        } else if (group.getGenre() != null && group.getDurationMinutes() != null) {
-            subtitle = group.getGenre() + " • " + group.getDurationMinutes() + " phút";
+        } else if (group.getGenre() != null || group.getDurationMinutes() != null) {
+            String genre = group.getGenre() != null ? "Thể loại: " + group.getGenre() : "";
+            String duration = group.getDurationMinutes() != null ? " • " + group.getDurationMinutes() + " phút" : "";
+            subtitle = genre + duration;
         }
         holder.tvSubtitle.setText(subtitle);
+
+        // Nạp nhãn độ tuổi nếu có
+        if (group.getAgeRating() != null && !group.getAgeRating().isEmpty() && holder.tvAge != null) {
+            holder.tvAge.setText(group.getAgeRating());
+            holder.tvAge.setVisibility(View.VISIBLE);
+        } else if (holder.tvAge != null) {
+            holder.tvAge.setVisibility(View.GONE);
+        }
+
+        // Tải ảnh Poster nếu có (Luồng xem danh sách phim trong rạp)
+        if (group.getPosterUrl() != null && !group.getPosterUrl().isEmpty() && holder.imgPoster != null) {
+            holder.imgPoster.setVisibility(View.VISIBLE);
+            Glide.with(context)
+                    .load(group.getPosterUrl())
+                    .placeholder(R.color.color_poster_placeholder)
+                    .error(R.color.color_poster_placeholder)
+                    .centerCrop()
+                    .into(holder.imgPoster);
+        } else if (holder.imgPoster != null) {
+            holder.imgPoster.setVisibility(View.GONE);
+        }
 
         // Setup horizontal slots RecyclerView
         if (group.getShowtimes() != null) {
@@ -68,13 +94,16 @@ public class ShowtimeGroupAdapter extends RecyclerView.Adapter<ShowtimeGroupAdap
     }
 
     static class GroupViewHolder extends RecyclerView.ViewHolder {
-        TextView tvTitle, tvSubtitle;
+        ImageView imgPoster;
+        TextView tvTitle, tvSubtitle, tvAge;
         RecyclerView rvSlots;
 
         GroupViewHolder(@NonNull View itemView) {
             super(itemView);
+            imgPoster = itemView.findViewById(R.id.img_group_poster);
             tvTitle = itemView.findViewById(R.id.tv_group_title);
             tvSubtitle = itemView.findViewById(R.id.tv_group_subtitle);
+            tvAge = itemView.findViewById(R.id.tv_group_age);
             rvSlots = itemView.findViewById(R.id.rv_showtime_slots);
         }
     }

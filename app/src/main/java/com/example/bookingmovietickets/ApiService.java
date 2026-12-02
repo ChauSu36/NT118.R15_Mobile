@@ -88,6 +88,10 @@ public interface ApiService {
     Call<ShowtimeResponse> getShowtimes(
         @Query("movie_id") Integer movieId,
         @Query("cinema_id") Integer cinemaId,
-        @Query("date") String date
+        @Query("date") String date,
+        @Query("keyword") String keyword
     );
+
+    @GET("api/cinemas")
+    Call<CinemaResponse> getAllCinemas();
 }

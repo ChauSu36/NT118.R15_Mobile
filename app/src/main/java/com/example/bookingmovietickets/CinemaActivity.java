@@ -1,8 +1,12 @@
 package com.example.bookingmovietickets;
 
 import android.content.Intent;
+import android.location.Location;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -13,15 +17,33 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.text.Normalizer;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class CinemaActivity extends AppCompatActivity {
 
     private RecyclerView rvCinemas;
+    private EditText edtSearchCinema;
     private CinemaAdapter adapter;
-    private List<Cinema> cinemaList;
+
+    private final List<Cinema> cinemaList = new ArrayList<>();
+    private final List<Cinema> originalCinemaList = new ArrayList<>();
+
+    // Tọa độ mặc định trung tâm TP.HCM (Quận 1) để tính khoảng cách nếu không có GPS
+    private static final double DEFAULT_LAT = 10.7769;
+    private static final double DEFAULT_LNG = 106.7009;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,39 +60,171 @@ public class CinemaActivity extends AppCompatActivity {
             });
         }
 
-        rvCinemas = findViewById(R.id.rvCinemas);
-        if (rvCinemas != null) {
-            rvCinemas.setLayoutManager(new LinearLayoutManager(this));
-        }
-
-        initDummyData();
-
-        adapter = new CinemaAdapter(this, cinemaList);
-        if (rvCinemas != null) {
-            rvCinemas.setAdapter(adapter);
-        }
-
+        bindViews();
+        setupSearchLogic();
         setupBottomNav();
+
+        // 1. Tải danh sách tất cả các rạp phim từ Database MySQL qua API
+        fetchCinemasFromDatabase();
     }
 
-    private void initDummyData() {
-        cinemaList = new ArrayList<>();
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Khi quay trở lại màn hình Danh sách Rạp -> Reset tất cả viền đỏ và nút giờ chiếu về bình thường (viền xám)
+        if (adapter != null) {
+            adapter.clearAllSelections();
+        }
+    }
 
-        cinemaList.add(new Cinema(
-                "CQS Cinema Nguyễn Trãi",
-                "235 Nguyễn Trãi, P. Nguyễn Cư Trinh, Q.1",
-                "1.2 km",
-                true,
-                Arrays.asList("18:30", "19:45", "20:30", "21:15")
-        ));
+    private void bindViews() {
+        rvCinemas = findViewById(R.id.rvCinemas);
+        edtSearchCinema = findViewById(R.id.edtSearchCinema);
 
-        cinemaList.add(new Cinema(
-                "CQS Cinema Bến Thành",
-                "12 Lê Lai, Phường Bến Thành, Quận 1",
-                "2.8 km",
-                false,
-                Arrays.asList("19:00", "20:15", "21:30")
-        ));
+        if (rvCinemas != null) {
+            rvCinemas.setLayoutManager(new LinearLayoutManager(this));
+            adapter = new CinemaAdapter(this, cinemaList);
+            rvCinemas.setAdapter(adapter);
+        }
+    }
+
+    private void setupSearchLogic() {
+        if (edtSearchCinema != null) {
+            edtSearchCinema.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    filterCinemaList(s.toString());
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {}
+            });
+        }
+    }
+
+    /** Gọi API `GET /api/cinemas` lấy danh sách rạp thật từ Database MySQL */
+    private void fetchCinemasFromDatabase() {
+        ApiClient.getApiService().getAllCinemas().enqueue(new Callback<CinemaResponse>() {
+            @Override
+            public void onResponse(Call<CinemaResponse> call, Response<CinemaResponse> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    List<Cinema> list = response.body().getDuLieu();
+                    if (list != null && !list.isEmpty()) {
+                        calculateDistancesAndSort(list);
+
+                        originalCinemaList.clear();
+                        originalCinemaList.addAll(list);
+
+                        cinemaList.clear();
+                        cinemaList.addAll(list);
+
+                        if (adapter != null) {
+                            adapter.notifyDataSetChanged();
+                        }
+
+                        // Sau khi nạp rạp, tải các ô giờ chiếu động hôm nay cho từng rạp
+                        loadTodayShowtimesForCinemas(list);
+                    }
+                } else {
+                    Toast.makeText(CinemaActivity.this, "Không thể tải danh sách rạp phim", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<CinemaResponse> call, Throwable t) {
+                Toast.makeText(CinemaActivity.this, "Lỗi kết nối máy chủ rạp: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /** Tính khoảng cách từ vị trí người dùng đến từng rạp và gán huy hiệu GẦN BẠN */
+    private void calculateDistancesAndSort(List<Cinema> list) {
+        float[] results = new float[1];
+        for (Cinema c : list) {
+            if (c.getLatitude() != 0 && c.getLongitude() != 0) {
+                Location.distanceBetween(DEFAULT_LAT, DEFAULT_LNG, c.getLatitude(), c.getLongitude(), results);
+                float distKm = results[0] / 1000f;
+                c.setDistance(String.format(Locale.getDefault(), "%.1f km", distKm));
+                c.setNear(distKm < 3.0f); // Nếu < 3km gán rạp gần bạn
+            } else {
+                c.setDistance("1.2 km");
+            }
+        }
+
+        // Sắp xếp rạp gần bạn lên đầu
+        Collections.sort(list, (c1, c2) -> Boolean.compare(c2.isNear(), c1.isNear()));
+    }
+
+    /** Tải các ô suất chiếu hôm nay cho từng rạp (`GET /api/showtimes?cinema_id=...`) */
+    private void loadTodayShowtimesForCinemas(List<Cinema> cinemas) {
+        String todayDate = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
+
+        for (Cinema cinema : cinemas) {
+            ApiClient.getApiService().getShowtimes(null, cinema.getCinemaId(), todayDate, null).enqueue(new Callback<ShowtimeResponse>() {
+                @Override
+                public void onResponse(Call<ShowtimeResponse> call, Response<ShowtimeResponse> response) {
+                    if (response.isSuccessful() && response.body() != null) {
+                        List<ShowtimeGroup> movieGroups = response.body().getDuLieu();
+                        if (movieGroups != null) {
+                            Set<String> timeSet = new HashSet<>();
+                            for (ShowtimeGroup group : movieGroups) {
+                                if (group.getShowtimes() != null) {
+                                    for (ShowtimeItem slot : group.getShowtimes()) {
+                                        if (slot.getFormattedTime() != null && !slot.getFormattedTime().isEmpty()) {
+                                            timeSet.add(slot.getFormattedTime());
+                                        }
+                                    }
+                                }
+                            }
+                            List<String> sortedTimes = new ArrayList<>(timeSet);
+                            Collections.sort(sortedTimes);
+                            cinema.setShowtimes(sortedTimes);
+
+                            if (adapter != null) {
+                                adapter.notifyDataSetChanged();
+                            }
+                        }
+                    }
+                }
+
+                @Override
+                public void onFailure(Call<ShowtimeResponse> call, Throwable t) {
+                    // Ignore
+                }
+            });
+        }
+    }
+
+    /** Loại bỏ dấu tiếng Việt (VD: "Bến Thành" -> "ben thanh") để tìm kiếm mờ */
+    private String removeVietnameseAccents(String str) {
+        if (str == null) return "";
+        String normalized = Normalizer.normalize(str, Normalizer.Form.NFD);
+        Pattern pattern = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
+        return pattern.matcher(normalized).replaceAll("").replaceAll("Đ", "D").replaceAll("đ", "d").toLowerCase().trim();
+    }
+
+    /** Lọc danh sách rạp theo từ khóa gõ */
+    private void filterCinemaList(String query) {
+        cinemaList.clear();
+        if (query == null || query.trim().isEmpty()) {
+            cinemaList.addAll(originalCinemaList);
+        } else {
+            String pattern = removeVietnameseAccents(query);
+            for (Cinema cinema : originalCinemaList) {
+                String nameNormalized = removeVietnameseAccents(cinema.getName());
+                String addressNormalized = removeVietnameseAccents(cinema.getAddress());
+
+                if (nameNormalized.contains(pattern) || addressNormalized.contains(pattern)) {
+                    cinemaList.add(cinema);
+                }
+            }
+        }
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
     }
 
     private void setupBottomNav() {

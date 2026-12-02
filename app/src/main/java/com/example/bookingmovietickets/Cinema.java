@@ -1,14 +1,35 @@
 package com.example.bookingmovietickets;
 
+import com.google.gson.annotations.SerializedName;
 import java.util.List;
 
 public class Cinema {
+
+    @SerializedName("cinema_id")
+    private int cinemaId;
+
+    @SerializedName("name")
     private String name;
+
+    @SerializedName("address")
     private String address;
-    private String distance;
-    private boolean isNear; // true nếu rạp gần người dùng (thêm viền đỏ + badge)
+
+    @SerializedName("hotline")
+    private String hotline;
+
+    @SerializedName("latitude")
+    private double latitude;
+
+    @SerializedName("longitude")
+    private double longitude;
+
+    // Fields phục vụ UI
+    private String distance = "1.2 km";
+    private boolean isNear = false;
     private List<String> showtimes;
     private String selectedShowtime = "";
+
+    public Cinema() {}
 
     public Cinema(String name, String address, String distance, boolean isNear, List<String> showtimes) {
         this.name = name;
@@ -18,12 +39,59 @@ public class Cinema {
         this.showtimes = showtimes;
     }
 
-    public String getName() { return name; }
-    public String getAddress() { return address; }
-    public String getDistance() { return distance; }
-    public boolean isNear() { return isNear; }
-    public List<String> getShowtimes() { return showtimes; }
+    public int getCinemaId() {
+        return cinemaId;
+    }
 
-    public String getSelectedShowtime() { return selectedShowtime; }
-    public void setSelectedShowtime(String selectedShowtime) { this.selectedShowtime = selectedShowtime; }
+    public String getName() {
+        return name;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public String getHotline() {
+        return hotline;
+    }
+
+    public double getLatitude() {
+        return latitude;
+    }
+
+    public double getLongitude() {
+        return longitude;
+    }
+
+    public String getDistance() {
+        return distance;
+    }
+
+    public void setDistance(String distance) {
+        this.distance = distance;
+    }
+
+    public boolean isNear() {
+        return isNear;
+    }
+
+    public void setNear(boolean near) {
+        isNear = near;
+    }
+
+    public List<String> getShowtimes() {
+        return showtimes;
+    }
+
+    public void setShowtimes(List<String> showtimes) {
+        this.showtimes = showtimes;
+    }
+
+    public String getSelectedShowtime() {
+        return selectedShowtime;
+    }
+
+    public void setSelectedShowtime(String selectedShowtime) {
+        this.selectedShowtime = selectedShowtime;
+    }
 }

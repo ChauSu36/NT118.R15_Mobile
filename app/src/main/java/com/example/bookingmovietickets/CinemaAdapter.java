@@ -29,6 +29,18 @@ public class CinemaAdapter extends RecyclerView.Adapter<CinemaAdapter.CinemaView
         this.cinemaList = cinemaList;
     }
 
+    /** Reset lại trạng thái viền đỏ & nút chọn giờ về dạng chưa chọn (viền xám) */
+    public void clearAllSelections() {
+        selectedPosition = -1;
+        selectedShowtimeText = "";
+        if (cinemaList != null) {
+            for (Cinema c : cinemaList) {
+                c.setSelectedShowtime("");
+            }
+        }
+        notifyDataSetChanged();
+    }
+
     @NonNull
     @Override
     public CinemaViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -65,64 +77,80 @@ public class CinemaAdapter extends RecyclerView.Adapter<CinemaAdapter.CinemaView
         // Tạo danh sách giờ chiếu động
         holder.layoutShowtimes.removeAllViews();
         List<String> showtimes = item.getShowtimes();
-        for (int index = 0; index < showtimes.size(); index++) {
-            final String timeText = showtimes.get(index);
-            TextView timeTv = new TextView(context);
-            timeTv.setText(timeText);
-            timeTv.setTextSize(12);
-            timeTv.setGravity(Gravity.CENTER);
+        if (showtimes != null) {
+            for (int index = 0; index < showtimes.size(); index++) {
+                final String timeText = showtimes.get(index);
+                TextView timeTv = new TextView(context);
+                timeTv.setText(timeText);
+                timeTv.setTextSize(12);
+                timeTv.setGravity(Gravity.CENTER);
 
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    dpToPx(60), dpToPx(32));
-            params.setMargins(0, 0, dpToPx(8), 0);
-            timeTv.setLayoutParams(params);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                        dpToPx(60), dpToPx(32));
+                params.setMargins(0, 0, dpToPx(8), 0);
+                timeTv.setLayoutParams(params);
 
-            boolean isSelectedPill = timeText.equals(item.getSelectedShowtime());
+                boolean isSelectedPill = (selectedPosition == position) && timeText.equals(item.getSelectedShowtime());
 
-            if (isSelectedPill) {
-                GradientDrawable activePill = new GradientDrawable();
-                activePill.setColor(Color.WHITE);
-                activePill.setCornerRadius(dpToPx(6));
-                activePill.setStroke(dpToPx(1.5f), Color.parseColor("#D32F2F"));
-                timeTv.setBackground(activePill);
-                timeTv.setTextColor(Color.parseColor("#D32F2F"));
-                timeTv.setTypeface(null, android.graphics.Typeface.BOLD);
-            } else {
-                GradientDrawable inactivePill = new GradientDrawable();
-                inactivePill.setColor(Color.WHITE);
-                inactivePill.setCornerRadius(dpToPx(6));
-                inactivePill.setStroke(dpToPx(1), Color.parseColor("#E0E0E0"));
-                timeTv.setBackground(inactivePill);
-                timeTv.setTextColor(Color.parseColor("#333333"));
-                timeTv.setTypeface(null, android.graphics.Typeface.NORMAL);
+                if (isSelectedPill) {
+                    GradientDrawable activePill = new GradientDrawable();
+                    activePill.setColor(Color.WHITE);
+                    activePill.setCornerRadius(dpToPx(6));
+                    activePill.setStroke(dpToPx(1.5f), Color.parseColor("#D32F2F"));
+                    timeTv.setBackground(activePill);
+                    timeTv.setTextColor(Color.parseColor("#D32F2F"));
+                    timeTv.setTypeface(null, android.graphics.Typeface.BOLD);
+                } else {
+                    GradientDrawable inactivePill = new GradientDrawable();
+                    inactivePill.setColor(Color.WHITE);
+                    inactivePill.setCornerRadius(dpToPx(6));
+                    inactivePill.setStroke(dpToPx(1), Color.parseColor("#E0E0E0"));
+                    timeTv.setBackground(inactivePill);
+                    timeTv.setTextColor(Color.parseColor("#333333"));
+                    timeTv.setTypeface(null, android.graphics.Typeface.NORMAL);
+                }
+
+                timeTv.setOnClickListener(v -> {
+                    // Tắt chọn giờ ở tất cả các rạp khác
+                    if (cinemaList != null) {
+                        for (Cinema c : cinemaList) {
+                            c.setSelectedShowtime("");
+                        }
+                    }
+
+                    selectedPosition = holder.getAdapterPosition();
+                    item.setSelectedShowtime(timeText);
+                    selectedShowtimeText = timeText;
+                    notifyDataSetChanged();
+
+                    // Mở SelectCinemaActivity kèm theo giờ đã chọn để lọc phim theo giờ đó
+                    Intent intent = new Intent(context, SelectCinemaActivity.class);
+                    intent.putExtra("EXTRA_CINEMA_ID", item.getCinemaId());
+                    intent.putExtra("EXTRA_CINEMA_NAME", item.getName());
+                    intent.putExtra("EXTRA_SHOWTIME", timeText);
+                    context.startActivity(intent);
+                });
+
+                holder.layoutShowtimes.addView(timeTv);
             }
-
-            timeTv.setOnClickListener(v -> {
-                selectedPosition = holder.getAdapterPosition();
-                item.setSelectedShowtime(timeText);
-                selectedShowtimeText = timeText;
-                notifyDataSetChanged();
-
-                Intent intent = new Intent(context, SelectCinemaActivity.class);
-                intent.putExtra("EXTRA_CINEMA_NAME", item.getName());
-                intent.putExtra("EXTRA_SHOWTIME", timeText);
-                context.startActivity(intent);
-            });
-
-            holder.layoutShowtimes.addView(timeTv);
         }
 
-        // Bấm vào card hoặc nút xem lịch chiếu -> Đổi khung rạp sang viền đỏ và mở SelectCinemaActivity
+        // Bấm vào card hoặc nút "XEM TẤT CẢ LỊCH CHIẾU RẠP NÀY" -> Mở TẤT CẢ các phim đang chiếu tại rạp này
         View.OnClickListener selectAndOpenAction = v -> {
+            if (cinemaList != null) {
+                for (Cinema c : cinemaList) {
+                    c.setSelectedShowtime("");
+                }
+            }
+
             selectedPosition = holder.getAdapterPosition();
+            selectedShowtimeText = ""; // Xóa bộ lọc giờ cũ
             notifyDataSetChanged();
 
             Intent intent = new Intent(context, SelectCinemaActivity.class);
+            intent.putExtra("EXTRA_CINEMA_ID", item.getCinemaId());
             intent.putExtra("EXTRA_CINEMA_NAME", item.getName());
-            if (!selectedShowtimeText.isEmpty()) {
-                intent.putExtra("EXTRA_SHOWTIME", selectedShowtimeText);
-                selectedShowtimeText = ""; // reset sau khi truyền
-            }
+            // KHÔNG truyền EXTRA_SHOWTIME để hiển thị trọn vẹn tất cả phim đang chiếu tại rạp
             context.startActivity(intent);
         };
 

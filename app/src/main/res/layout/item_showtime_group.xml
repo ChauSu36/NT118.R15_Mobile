@@ -8,55 +8,97 @@
     android:layout_marginBottom="12dp"
     android:elevation="2dp">
 
-    <!-- Tên rạp -->
-    <TextView
-        android:id="@+id/tv_group_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="CQS Cinema Nguyễn Trãi"
-        android:textColor="#000000"
-        android:textSize="17sp"
-        android:textStyle="bold" />
-
-    <!-- Địa chỉ & khoảng cách -->
-    <TextView
-        android:id="@+id/tv_group_subtitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="📍 271 Nguyễn Trãi, Q.5, TP.HCM • Gần bạn (1.2 km)"
-        android:textColor="#666666"
-        android:textSize="12sp" />
-
-    <!-- Badges (2D Phụ đề, IMAX) -->
+    <!-- Header thông tin Phim hoặc Rạp -->
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_badge_near"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="3dp"
-            android:text="2D Phụ đề"
-            android:textColor="#666666"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+        <!-- Ảnh Poster Phim (Khi chọn từ Rạp) -->
+        <ImageView
+            android:id="@+id/img_group_poster"
+            android:layout_width="74dp"
+            android:layout_height="105dp"
+            android:layout_marginEnd="12dp"
+            android:background="#333333"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            android:contentDescription="Movie Poster" />
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_tag_black"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="3dp"
-            android:text="IMAX"
-            android:textColor="#FFC107"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Badges -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/tv_group_age"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_tag_age"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="2dp"
+                    android:text="T18"
+                    android:textColor="#D32F2F"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_badge_near"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="3dp"
+                    android:text="2D Phụ đề"
+                    android:textColor="#666666"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_tag_black"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="3dp"
+                    android:text="IMAX"
+                    android:textColor="#FFC107"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Tên Phim hoặc Tên Rạp -->
+            <TextView
+                android:id="@+id/tv_group_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="TÊN PHIM HOẶC RẠP"
+                android:textColor="#000000"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <!-- Địa chỉ rạp hoặc Thể loại/Thời lượng phim -->
+            <TextView
+                android:id="@+id/tv_group_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="📍 Địa chỉ / Thể loại phim"
+                android:textColor="#666666"
+                android:textSize="12sp" />
+        </LinearLayout>
+
     </LinearLayout>
 
     <View

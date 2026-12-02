@@ -18,7 +18,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import java.text.Normalizer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -28,7 +27,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -53,10 +51,12 @@ public class SelectCinemaActivity extends AppCompatActivity {
     private final List<String> displayList = new ArrayList<>(); // "02/12"
     private final List<String> dayNameList = new ArrayList<>(); // "Hôm nay", "Ngày mai"...
 
-    private int currentMovieId = 1;
-    private String movieTitle = "LẬT MẶT 7: ONE WISH";
+    private int currentMovieId = -1;
+    private int currentCinemaId = -1;
+    private String movieTitle = "Hệ thống Rạp CQS";
     private int selectedShowtimeId = -1;
     private String selectedShowtime = "";
+    private String filterTimeHour = ""; // Giờ chiếu bấm chọn từ CinemaActivity (VD: "16:45")
     private String selectedCinemaName = "CQS Cinema";
     private String selectedRoomName = "";
     private double selectedPrice = 50000;
@@ -85,19 +85,40 @@ public class SelectCinemaActivity extends AppCompatActivity {
         displayIntentData();
         setupEvents();
 
-        // 1. Gọi API lấy toàn bộ suất chiếu của phim để trích xuất 100% các ngày thực tế từ Database MySQL
-        loadAllShowtimesForMovie(currentMovieId);
+        if (currentCinemaId != -1) {
+            // Đặt hint ô tìm kiếm khi mở từ danh sách Rạp
+            if (etSearchCinema != null) {
+                etSearchCinema.setHint("Tìm tên phim trong rạp...");
+            }
+            loadAllShowtimesForCinema(currentCinemaId);
+        } else {
+            if (etSearchCinema != null) {
+                etSearchCinema.setHint("Tìm tên rạp, đường, quận/huyện...");
+            }
+            if (currentMovieId == -1) currentMovieId = 1;
+            loadAllShowtimesForMovie(currentMovieId);
+        }
     }
 
     private void readIntentData() {
         Intent intent = getIntent();
         if (intent != null) {
             if (intent.hasExtra("EXTRA_MOVIE_ID")) {
-                currentMovieId = intent.getIntExtra("EXTRA_MOVIE_ID", 1);
+                currentMovieId = intent.getIntExtra("EXTRA_MOVIE_ID", -1);
+            }
+            if (intent.hasExtra("EXTRA_CINEMA_ID")) {
+                currentCinemaId = intent.getIntExtra("EXTRA_CINEMA_ID", -1);
             }
             String title = intent.getStringExtra("EXTRA_MOVIE_TITLE");
             if (title != null && !title.isEmpty()) {
                 movieTitle = title;
+            }
+            String cinemaName = intent.getStringExtra("EXTRA_CINEMA_NAME");
+            if (cinemaName != null && !cinemaName.isEmpty()) {
+                selectedCinemaName = cinemaName;
+            }
+            if (intent.hasExtra("EXTRA_SHOWTIME")) {
+                filterTimeHour = intent.getStringExtra("EXTRA_SHOWTIME");
             }
         }
     }
@@ -121,7 +142,10 @@ public class SelectCinemaActivity extends AppCompatActivity {
 
                 selectedShowtimeId = slot.getShowtimeId();
                 selectedShowtime = slot.getFormattedTime();
-                selectedCinemaName = group.getCinemaName() != null ? group.getCinemaName() : "CQS Cinema";
+                selectedCinemaName = group.getCinemaName() != null ? group.getCinemaName() : selectedCinemaName;
+                if (group.getMovieTitle() != null) {
+                    movieTitle = group.getMovieTitle();
+                }
                 selectedRoomName = slot.getRoomName() != null ? slot.getRoomName() : "Phòng chiếu";
                 selectedPrice = slot.getBasePrice() > 0 ? slot.getBasePrice() : 50000;
 
@@ -137,7 +161,7 @@ public class SelectCinemaActivity extends AppCompatActivity {
 
                 @Override
                 public void onTextChanged(CharSequence s, int start, int before, int count) {
-                    filterCinemaList(s.toString());
+                    searchShowtimesFromApi(s.toString());
                 }
 
                 @Override
@@ -148,14 +172,45 @@ public class SelectCinemaActivity extends AppCompatActivity {
 
     private void displayIntentData() {
         if (tvMovieSubtitle != null) {
-            tvMovieSubtitle.setText(movieTitle);
+            if (currentCinemaId != -1 && selectedCinemaName != null) {
+                tvMovieSubtitle.setText(selectedCinemaName);
+            } else {
+                tvMovieSubtitle.setText(movieTitle);
+            }
         }
         updateSelectedInfoUI();
     }
 
-    /** Gọi API lấy toàn bộ suất chiếu, trích xuất 100% các ngày thực tế từ Database MySQL */
-    private void loadAllAllAvailableDates(int movieId) {
-        ApiClient.getApiService().getShowtimes(movieId, null, null).enqueue(new Callback<ShowtimeResponse>() {
+    /** Gọi API tìm kiếm trực tiếp lên Backend Database với từ khóa `keyword` */
+    private void searchShowtimesFromApi(String keyword) {
+        Integer movieIdParam = currentCinemaId != -1 ? null : currentMovieId;
+        Integer cinemaIdParam = currentCinemaId != -1 ? currentCinemaId : null;
+
+        ApiClient.getApiService().getShowtimes(movieIdParam, cinemaIdParam, selectedDate, keyword.trim()).enqueue(new Callback<ShowtimeResponse>() {
+            @Override
+            public void onResponse(Call<ShowtimeResponse> call, Response<ShowtimeResponse> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    List<ShowtimeGroup> list = response.body().getDuLieu();
+                    groupList.clear();
+                    if (list != null) {
+                        groupList.addAll(list);
+                    }
+                    if (groupAdapter != null) {
+                        groupAdapter.notifyDataSetChanged();
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(Call<ShowtimeResponse> call, Throwable t) {
+                // Ignore or log
+            }
+        });
+    }
+
+    /** Gọi API lấy toàn bộ suất chiếu của Phim, trích xuất ngày thực tế từ Database */
+    private void loadAllShowtimesForMovie(int movieId) {
+        ApiClient.getApiService().getShowtimes(movieId, null, null, null).enqueue(new Callback<ShowtimeResponse>() {
             @Override
             public void onResponse(Call<ShowtimeResponse> call, Response<ShowtimeResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
@@ -164,12 +219,11 @@ public class SelectCinemaActivity extends AppCompatActivity {
                         allFetchedGroups.clear();
                         allFetchedGroups.addAll(list);
 
-                        // Trích xuất CHÍNH XÁC tất cả các mốc ngày có suất chiếu từ Database
                         Set<String> dbDates = new HashSet<>();
                         for (ShowtimeGroup g : list) {
                             if (g.getShowtimes() != null) {
                                 for (ShowtimeItem slot : g.getShowtimes()) {
-                                    String st = slot.getStartTime(); // "2026-12-01T16:45:00.000Z"
+                                    String st = slot.getStartTime();
                                     if (st != null && st.length() >= 10) {
                                         dbDates.add(st.substring(0, 10));
                                     }
@@ -177,7 +231,6 @@ public class SelectCinemaActivity extends AppCompatActivity {
                             }
                         }
 
-                        // Đưa 100% các ngày thực tế từ Database vào dateList và sắp xếp tăng dần
                         dateList.clear();
                         dateList.addAll(dbDates);
                         Collections.sort(dateList);
@@ -197,6 +250,52 @@ public class SelectCinemaActivity extends AppCompatActivity {
             @Override
             public void onFailure(Call<ShowtimeResponse> call, Throwable t) {
                 Toast.makeText(SelectCinemaActivity.this, "Lỗi kết nối lịch chiếu: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /** Gọi API lấy toàn bộ suất chiếu của Rạp, trích xuất ngày thực tế từ Database */
+    private void loadAllShowtimesForCinema(int cinemaId) {
+        ApiClient.getApiService().getShowtimes(null, cinemaId, null, null).enqueue(new Callback<ShowtimeResponse>() {
+            @Override
+            public void onResponse(Call<ShowtimeResponse> call, Response<ShowtimeResponse> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    List<ShowtimeGroup> list = response.body().getDuLieu();
+                    if (list != null && !list.isEmpty()) {
+                        allFetchedGroups.clear();
+                        allFetchedGroups.addAll(list);
+
+                        Set<String> dbDates = new HashSet<>();
+                        for (ShowtimeGroup g : list) {
+                            if (g.getShowtimes() != null) {
+                                for (ShowtimeItem slot : g.getShowtimes()) {
+                                    String st = slot.getStartTime();
+                                    if (st != null && st.length() >= 10) {
+                                        dbDates.add(st.substring(0, 10));
+                                    }
+                                }
+                            }
+                        }
+
+                        dateList.clear();
+                        dateList.addAll(dbDates);
+                        Collections.sort(dateList);
+
+                        setupDateChipAdapter();
+
+                        if (!dateList.isEmpty()) {
+                            selectedDate = dateList.get(0);
+                            filterGroupsByDate(selectedDate);
+                        }
+                    } else {
+                        Toast.makeText(SelectCinemaActivity.this, "Rạp này hiện chưa có lịch chiếu", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(Call<ShowtimeResponse> call, Throwable t) {
+                Toast.makeText(SelectCinemaActivity.this, "Lỗi kết nối lịch chiếu rạp: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -250,18 +349,27 @@ public class SelectCinemaActivity extends AppCompatActivity {
         }
     }
 
-    /** Lọc các rạp và suất chiếu thực tế có lịch chiếu thuộc về ngày được chọn */
+    /** Lọc các rạp/phim và suất chiếu thực tế thuộc về ngày được chọn */
     private void filterGroupsByDate(String dateStr) {
         groupList.clear();
         for (ShowtimeGroup g : allFetchedGroups) {
             if (g.getShowtimes() != null) {
                 List<ShowtimeItem> validSlots = new ArrayList<>();
+                boolean hasMatchingHour = (filterTimeHour == null || filterTimeHour.trim().isEmpty());
+
                 for (ShowtimeItem slot : g.getShowtimes()) {
                     if (slot.getStartTime() != null && slot.getStartTime().startsWith(dateStr)) {
                         validSlots.add(slot);
+                        if (filterTimeHour != null && !filterTimeHour.trim().isEmpty()) {
+                            if (filterTimeHour.equals(slot.getFormattedTime())) {
+                                hasMatchingHour = true;
+                            }
+                        }
                     }
                 }
-                if (!validSlots.isEmpty()) {
+
+                // Nếu người dùng chọn giờ chiếu cụ thể (VD: "16:45") từ màn hình Rạp chiếu -> Chỉ hiển thị phim nào có suất chiếu ở giờ đó!
+                if (!validSlots.isEmpty() && hasMatchingHour) {
                     ShowtimeGroup newGroup = new ShowtimeGroup(
                             g.getCinemaId(), g.getCinemaName(), g.getCinemaAddress(),
                             g.getMovieId(), g.getMovieTitle(), g.getDurationMinutes(),
@@ -278,49 +386,13 @@ public class SelectCinemaActivity extends AppCompatActivity {
         if (etSearchCinema != null && etSearchCinema.getText() != null) {
             String query = etSearchCinema.getText().toString();
             if (!query.isEmpty()) {
-                filterCinemaList(query);
+                searchShowtimesFromApi(query);
             }
         }
 
         if (groupAdapter != null) {
             groupAdapter.notifyDataSetChanged();
         }
-    }
-
-    /** Loại bỏ dấu tiếng Việt (VD: "Thủ Đức" -> "thu duc") để tìm kiếm không phân biệt dấu */
-    private String removeVietnameseAccents(String str) {
-        if (str == null) return "";
-        String normalized = Normalizer.normalize(str, Normalizer.Form.NFD);
-        Pattern pattern = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
-        return pattern.matcher(normalized).replaceAll("").replaceAll("Đ", "D").replaceAll("đ", "d").toLowerCase().trim();
-    }
-
-    /** Lọc danh sách rạp theo từ khóa tìm kiếm (so sánh không phân biệt dấu) */
-    private void filterCinemaList(String query) {
-        groupList.clear();
-        if (query == null || query.trim().isEmpty()) {
-            groupList.addAll(originalGroupList);
-        } else {
-            String pattern = removeVietnameseAccents(query);
-            for (ShowtimeGroup group : originalGroupList) {
-                String nameNormalized = removeVietnameseAccents(group.getCinemaName());
-                String addressNormalized = removeVietnameseAccents(group.getCinemaAddress());
-
-                boolean matchName = nameNormalized.contains(pattern);
-                boolean matchAddress = addressNormalized.contains(pattern);
-
-                if (matchName || matchAddress) {
-                    groupList.add(group);
-                }
-            }
-        }
-        if (groupAdapter != null) {
-            groupAdapter.notifyDataSetChanged();
-        }
-    }
-
-    private void loadAllShowtimesForMovie(int movieId) {
-        loadAllAllAvailableDates(movieId);
     }
 
     private void updateSelectedInfoUI() {
