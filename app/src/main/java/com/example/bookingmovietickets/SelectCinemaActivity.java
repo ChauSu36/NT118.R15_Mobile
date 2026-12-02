@@ -18,6 +18,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.text.Normalizer;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -27,6 +28,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -285,15 +287,28 @@ public class SelectCinemaActivity extends AppCompatActivity {
         }
     }
 
+    /** Loại bỏ dấu tiếng Việt (VD: "Thủ Đức" -> "thu duc") để tìm kiếm không phân biệt dấu */
+    private String removeVietnameseAccents(String str) {
+        if (str == null) return "";
+        String normalized = Normalizer.normalize(str, Normalizer.Form.NFD);
+        Pattern pattern = Pattern.compile("\\p{InCombiningDiacriticalMarks}+");
+        return pattern.matcher(normalized).replaceAll("").replaceAll("Đ", "D").replaceAll("đ", "d").toLowerCase().trim();
+    }
+
+    /** Lọc danh sách rạp theo từ khóa tìm kiếm (so sánh không phân biệt dấu) */
     private void filterCinemaList(String query) {
         groupList.clear();
         if (query == null || query.trim().isEmpty()) {
             groupList.addAll(originalGroupList);
         } else {
-            String pattern = query.toLowerCase().trim();
+            String pattern = removeVietnameseAccents(query);
             for (ShowtimeGroup group : originalGroupList) {
-                boolean matchName = group.getCinemaName() != null && group.getCinemaName().toLowerCase().contains(pattern);
-                boolean matchAddress = group.getCinemaAddress() != null && group.getCinemaAddress().toLowerCase().contains(pattern);
+                String nameNormalized = removeVietnameseAccents(group.getCinemaName());
+                String addressNormalized = removeVietnameseAccents(group.getCinemaAddress());
+
+                boolean matchName = nameNormalized.contains(pattern);
+                boolean matchAddress = addressNormalized.contains(pattern);
+
                 if (matchName || matchAddress) {
                     groupList.add(group);
                 }
