@@ -13,6 +13,9 @@ public class ShowtimeItem {
     @SerializedName("movie_title")
     private String movieTitle;
 
+    @SerializedName("cinema_name")
+    private String cinemaName;
+
     @SerializedName("room_id")
     private int roomId;
 
@@ -47,6 +50,10 @@ public class ShowtimeItem {
 
     public String getMovieTitle() {
         return movieTitle;
+    }
+
+    public String getCinemaName() {
+        return cinemaName;
     }
 
     public int getRoomId() {

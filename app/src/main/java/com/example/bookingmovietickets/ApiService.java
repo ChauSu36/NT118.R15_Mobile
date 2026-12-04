@@ -94,4 +94,7 @@ public interface ApiService {
 
     @GET("api/cinemas")
     Call<CinemaResponse> getAllCinemas();
+
+    @GET("api/showtimes/{showtimeId}/seats")
+    Call<SeatMapResponse> getSeatsByShowtime(@Path("showtimeId") int showtimeId);
 }

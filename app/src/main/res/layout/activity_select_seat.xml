@@ -24,7 +24,8 @@
             android:background="@drawable/bg_circle_button"
             android:padding="8dp"
             android:src="@android:drawable/ic_menu_revert"
-            app:tint="#000000" />
+            app:tint="#000000"
+            android:contentDescription="Back Icon" />
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -58,7 +59,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         app:layout_constraintBottom_toTopOf="@+id/layout_voucher_bar"
-        app:layout_constraintTop_toBottomOf="@+id/layout_header">
+        app:layout_constraintTop_toBottomOf="@id/layout_header">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -66,134 +67,45 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- MÀN HÌNH CHIẾU -->
+            <!-- BẢNG MÀN HÌNH CHIẾU CONG DECOR (GIỐNG 100% ẢNH MẪU 2) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:layout_marginBottom="16dp">
 
-                <View
-                    android:layout_width="200dp"
-                    android:layout_height="3dp"
-                    android:background="#D32F2F" />
+                <ImageView
+                    android:layout_width="260dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_curved_screen"
+                    android:contentDescription="Curved Screen Indicator" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:text="MÀN HÌNH CHIẾU"
                     android:textColor="#D32F2F"
-                    android:textSize="10sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- SƠ ĐỒ GHẾ MA TRẬN MẪU FIGMA -->
-            <LinearLayout
-                android:id="@+id/layout_seat_matrix"
+            <!-- KHUNG CHỨA SƠ ĐỒ GHẾ ĐỘNG (100% TẢI TỪ MYSQL API) -->
+            <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
+                android:scrollbars="horizontal">
 
-                <!-- HÀNG A -->
                 <LinearLayout
+                    android:id="@+id/layout_seat_matrix"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_gravity="center_horizontal"
+                    android:orientation="vertical" />
+            </HorizontalScrollView>
 
-                    <TextView android:layout_width="20dp" android:layout_height="wrap_content" android:text="A" android:textColor="#000" android:textStyle="bold" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#E0E0E0" android:gravity="center" android:text="1" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#E0E0E0" android:gravity="center" android:text="2" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="3" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="4" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="5" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="6" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#E0E0E0" android:gravity="center" android:text="7" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#E0E0E0" android:gravity="center" android:text="8" android:textSize="11sp" />
-                </LinearLayout>
-
-                <!-- HÀNG B -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView android:layout_width="20dp" android:layout_height="wrap_content" android:text="B" android:textColor="#000" android:textStyle="bold" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="1" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="2" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="3" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#E0E0E0" android:gravity="center" android:text="4" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#E0E0E0" android:gravity="center" android:text="5" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="6" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="7" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FFFFFF" android:gravity="center" android:text="8" android:textSize="11sp" />
-                </LinearLayout>
-
-                <!-- HÀNG C (VIP) -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView android:layout_width="20dp" android:layout_height="wrap_content" android:text="C" android:textColor="#000" android:textStyle="bold" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="1" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="2" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="3" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#E0E0E0" android:gravity="center" android:text="4" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#E0E0E0" android:gravity="center" android:text="5" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="6" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="7" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="8" android:textColor="#FFF" android:textSize="11sp" />
-                </LinearLayout>
-
-                <!-- HÀNG D (VIP) -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView android:layout_width="20dp" android:layout_height="wrap_content" android:text="D" android:textColor="#000" android:textStyle="bold" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="1" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="2" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="3" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="4" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="5" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="6" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="7" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="8" android:textColor="#FFF" android:textSize="11sp" />
-                </LinearLayout>
-
-                <!-- HÀNG F (VIP & ĐANG CHỌN) -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="6dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView android:layout_width="20dp" android:layout_height="wrap_content" android:text="F" android:textColor="#000" android:textStyle="bold" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="1" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="2" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="3" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="4" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#4CAF50" android:gravity="center" android:text="5" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#4CAF50" android:gravity="center" android:text="6" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="7" android:textColor="#FFF" android:textSize="11sp" />
-                    <TextView android:layout_width="26dp" android:layout_height="26dp" android:layout_margin="2dp" android:background="#FF9800" android:gravity="center" android:text="8" android:textColor="#FFF" android:textSize="11sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- CHÚ THÍCH LOẠI GHẾ -->
+            <!-- CHÚ THÍCH MÀU GHẾ -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -204,7 +116,7 @@
                 android:padding="10dp">
 
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⬜ Thường" android:textSize="11sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="🟧 VIP" android:textSize="11sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="💖 Sweetbox" android:textSize="11sp" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="🟩 Đang chọn" android:textSize="11sp" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="⬛ Đã bán" android:textSize="11sp" />
             </LinearLayout>
@@ -249,7 +161,7 @@
                         android:id="@+id/tv_ticket_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Tiền vé (2x Ghế VIP F5, F6):"
+                        android:text="Tiền vé (0 ghế đã chọn):"
                         android:textColor="#444444"
                         android:textSize="12sp" />
                     <TextView
@@ -257,7 +169,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_alignParentEnd="true"
-                        android:text="220.000 đ"
+                        android:text="0 đ"
                         android:textColor="#000000"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -280,8 +192,7 @@
                         android:layout_alignParentEnd="true"
                         android:text="+ 89.000 đ"
                         android:textColor="#000000"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:textSize="12sp" />
                 </RelativeLayout>
 
                 <RelativeLayout
@@ -301,8 +212,7 @@
                         android:layout_alignParentEnd="true"
                         android:text="- 30.000 đ"
                         android:textColor="#388E3C"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:textSize="12sp" />
                 </RelativeLayout>
 
                 <View
@@ -319,16 +229,16 @@
                         android:layout_height="wrap_content"
                         android:text="TỔNG THANH TOÁN:"
                         android:textColor="#000000"
-                        android:textSize="14sp"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
                     <TextView
                         android:id="@+id/tv_total_price"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_alignParentEnd="true"
-                        android:text="279.000 đ"
+                        android:text="59.000 đ"
                         android:textColor="#D32F2F"
-                        android:textSize="16sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
                 </RelativeLayout>
             </LinearLayout>
@@ -336,35 +246,24 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- 3. BAR MÃ GIẢM GIÁ / VOUCHER -->
+    <!-- 3. BẢNG MÃ GIẢM GIÁ VOUCHER (GIỐNG 100% ẢNH MẪU 2) -->
     <RelativeLayout
         android:id="@+id/layout_voucher_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#FFF5F5"
+        android:background="#FFF0F1"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp"
         android:clickable="true"
         android:focusable="true"
-        android:padding="12dp"
-        app:layout_constraintBottom_toTopOf="@+id/layout_bottom_actions"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
-
-        <ImageView
-            android:id="@+id/ic_voucher"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:layout_centerVertical="true"
-            android:background="@drawable/bg_voucher_icon"
-            android:padding="5dp"
-            android:src="@drawable/ic_discount_tag"
-            app:tint="#FFFFFF" />
+        app:layout_constraintBottom_toTopOf="@+id/layout_bottom">
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
             android:layout_centerVertical="true"
-            android:layout_marginStart="10dp"
-            android:layout_toEndOf="@id/ic_voucher"
+            android:layout_toStartOf="@id/layout_voucher_right"
             android:orientation="vertical">
 
             <TextView
@@ -379,86 +278,77 @@
                 android:id="@+id/tv_applied_voucher"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:text="Đã áp dụng mã CQS30K"
                 android:textColor="#D32F2F"
-                android:textSize="11sp" />
+                android:textSize="11sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <ImageView
-            android:id="@+id/btn_open_voucher"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:src="@android:drawable/arrow_up_float"
-            app:tint="#000000" />
-
-        <TextView
-            android:id="@+id/tv_voucher_status"
+        <LinearLayout
+            android:id="@+id/layout_voucher_right"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
-            android:layout_marginEnd="8dp"
-            android:layout_toStartOf="@id/btn_open_voucher"
-            android:text="Giảm -30.000 đ"
-            android:textColor="#388E3C"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_voucher_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Giảm -30.000 đ"
+                android:textColor="#388E3C"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_voucher_arrow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="▲"
+                android:textColor="#333333"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
     </RelativeLayout>
 
-    <!-- 4. BOTTOM ACTION BUTTONS -->
+    <!-- 4. FOOTER NÚT COMBO VÀ ĐẶT VÉ NẰM SONG SONG BÊN DƯỚI (GIỐNG 100% ẢNH MẪU 3) -->
     <LinearLayout
-        android:id="@+id/layout_bottom_actions"
+        android:id="@+id/layout_bottom"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="#FFFFFF"
         android:elevation="8dp"
-        android:orientation="vertical"
+        android:orientation="horizontal"
         android:padding="12dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
+        app:layout_constraintBottom_toBottomOf="parent">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_combo"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_button_outline_red"
+            android:text="🍿 COMBO (+89k)"
+            android:textColor="#D32F2F"
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_combo"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:text="🍿 COMBO (+89k)"
-                android:textColor="#D32F2F"
-                android:textSize="12sp"
-                app:cornerRadius="24dp"
-                app:strokeColor="#D32F2F"
-                app:strokeWidth="1dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_book_now"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1.2"
-                android:backgroundTint="#D32F2F"
-                android:text="ĐẶT VÉ NGAY (279K)"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                app:cornerRadius="24dp" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center"
-            android:text="Bấm &quot;Đặt vé ngay&quot; đồng nghĩa bạn đồng ý với Điều khoản CQS Cinema"
-            android:textColor="#888888"
-            android:textSize="9sp" />
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_book_now"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1.2"
+            android:background="@drawable/bg_btn_book_ticket"
+            android:text="ĐẶT VÉ NGAY"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
