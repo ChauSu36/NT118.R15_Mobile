@@ -95,7 +95,9 @@
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:scrollbars="horizontal">
+                android:clipToPadding="false"
+                android:paddingHorizontal="8dp"
+                android:scrollbars="none">
 
                 <LinearLayout
                     android:id="@+id/layout_seat_matrix"

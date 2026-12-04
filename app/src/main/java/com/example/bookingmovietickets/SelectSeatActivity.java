@@ -214,13 +214,15 @@ public class SelectSeatActivity extends AppCompatActivity {
         });
     }
 
-    /** Gom nhóm các ghế theo hàng (A, B, C...) và vẽ động sơ đồ ghế lên giao diện */
+    /** Gom nhóm các ghế theo hàng (A, B, C...) và tự động co giãn kích thước ghế theo số cột */
     private void renderDynamicSeatMatrix(List<SeatItem> seats) {
         if (layoutSeatMatrix == null) return;
         layoutSeatMatrix.removeAllViews();
         selectedSeats.clear();
 
         Map<String, List<SeatItem>> seatMapByRow = new LinkedHashMap<>();
+        int maxCols = 0;
+
         for (SeatItem seat : seats) {
             String seatName = seat.getSeatName();
             if (seatName != null && !seatName.isEmpty()) {
@@ -229,13 +231,34 @@ public class SelectSeatActivity extends AppCompatActivity {
                     seatMapByRow.put(rowLetter, new ArrayList<>());
                 }
                 seatMapByRow.get(rowLetter).add(seat);
+
+                if (seatMapByRow.get(rowLetter).size() > maxCols) {
+                    maxCols = seatMapByRow.get(rowLetter).size();
+                }
             }
         }
 
         int density = (int) getResources().getDisplayMetrics().density;
-        int seatWidth = 34 * density;
+        int screenWidthPx = getResources().getDisplayMetrics().widthPixels;
+        int headerWidthPx = 28 * density;
+        int availableWidthPx = screenWidthPx - (68 * density); // Trừ lề ngoài + độ rộng tiêu đề A, B, C...
+
+        int seatWidth;
         int seatHeight = 32 * density;
-        int seatMargin = 4 * density;
+        int seatMargin;
+        float textSize;
+
+        // Nếu phòng có trên 8 cột (VD: 10 cột) -> Tự động co nhỏ ô ghế để vừa khít 100% màn hình
+        if (maxCols > 8) {
+            seatMargin = 2 * density;
+            int calculatedWidth = (availableWidthPx - (maxCols * seatMargin)) / maxCols;
+            seatWidth = Math.max(calculatedWidth, 26 * density);
+            textSize = 9f;
+        } else {
+            seatWidth = 32 * density;
+            seatMargin = 4 * density;
+            textSize = 10f;
+        }
 
         for (Map.Entry<String, List<SeatItem>> entry : seatMapByRow.entrySet()) {
             String rowLetter = entry.getKey();
@@ -251,13 +274,14 @@ public class SelectSeatActivity extends AppCompatActivity {
             rowParams.bottomMargin = 8 * density;
             rowLayout.setLayoutParams(rowParams);
 
+            // TextView Tên Hàng (A, B, C...) - Rộng 28dp để không bao giờ bị che
             TextView tvRowHeader = new TextView(this);
             tvRowHeader.setText(rowLetter);
             tvRowHeader.setTextColor(Color.BLACK);
             tvRowHeader.setTextSize(14);
             tvRowHeader.setTypeface(null, android.graphics.Typeface.BOLD);
             tvRowHeader.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(24 * density, seatHeight);
+            LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(headerWidthPx, seatHeight);
             headerParams.rightMargin = 8 * density;
             tvRowHeader.setLayoutParams(headerParams);
             rowLayout.addView(tvRowHeader);
@@ -265,7 +289,7 @@ public class SelectSeatActivity extends AppCompatActivity {
             for (SeatItem seat : rowSeats) {
                 TextView tvSeat = new TextView(this);
                 tvSeat.setGravity(Gravity.CENTER);
-                tvSeat.setTextSize(10);
+                tvSeat.setTextSize(textSize);
 
                 LinearLayout.LayoutParams seatParams = new LinearLayout.LayoutParams(seatWidth, seatHeight);
                 seatParams.rightMargin = seatMargin;
@@ -274,7 +298,7 @@ public class SelectSeatActivity extends AppCompatActivity {
                 boolean isBooked = seat.isBooked();
                 String seatType = seat.getType() != null ? seat.getType().toLowerCase() : "normal";
                 boolean isSweetbox = "sweetbox".equalsIgnoreCase(seatType);
-                boolean isVip = "vip".equalsIgnoreCase(seatType); // Chỉ tô cam khi Database trả về type = "vip"
+                boolean isVip = "vip".equalsIgnoreCase(seatType);
 
                 int seatPrice = isSweetbox ? basePrice + 15000 : (isVip ? basePrice + 10000 : basePrice);
 
