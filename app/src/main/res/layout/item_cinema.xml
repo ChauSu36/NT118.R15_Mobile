@@ -9,7 +9,7 @@
     android:orientation="vertical"
     android:padding="16dp">
 
-    <!-- BADGE GẦN BẠN -->
+    <!-- BADGE GẦN BẠN NHẤT -->
     <TextView
         android:id="@+id/tvBadgeNear"
         android:layout_width="wrap_content"
@@ -18,7 +18,7 @@
         android:background="@drawable/bg_badge_near"
         android:paddingHorizontal="8dp"
         android:paddingVertical="4dp"
-        android:text="GẦN BẠN"
+        android:text="GẦN BẠN NHẤT"
         android:textColor="#2E7D32"
         android:textSize="10sp"
         android:textStyle="bold"
@@ -52,7 +52,8 @@
                 android:layout_width="14dp"
                 android:layout_height="14dp"
                 android:src="@drawable/ic_location"
-                app:tint="#D32F2F" />
+                app:tint="#D32F2F"
+                android:contentDescription="Location Icon" />
 
             <TextView
                 android:id="@+id/tvDistance"
@@ -75,13 +76,21 @@
         android:textColor="#666666"
         android:textSize="12sp" />
 
-    <!-- DANH SÁCH GIỜ CHIẾU (CONTAINER) -->
-    <LinearLayout
-        android:id="@+id/layoutShowtimes"
+    <!-- DANH SÁCH GIỜ CHIẾU (CHO PHÉP CUỘN NGANG LƯỚT XEM TẤT CẢ GIỜ CHIẾU) -->
+    <HorizontalScrollView
+        android:id="@+id/horizontalScrollView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:orientation="horizontal" />
+        android:clipToPadding="false"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/layoutShowtimes"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
 
     <View
         android:layout_width="match_parent"
@@ -89,16 +98,34 @@
         android:layout_marginVertical="12dp"
         android:background="#F0F0F0" />
 
-    <!-- NÚT XEM TẤT CẢ LỊCH CHIẾU -->
-    <Button
-        android:id="@+id/btnViewSchedule"
+    <!-- NÚT BẮT ĐẦU ĐI VÀ NÚT XEM TẤT CẢ LỊCH CHIẾU -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:background="@drawable/bg_button_primary"
-        android:text="XEM TẤT CẢ LỊCH CHIẾU RẠP NÀY"
-        android:textColor="#FFFFFF"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        app:backgroundTint="@null" />
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnNavigate"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_button_outline_red"
+            android:text="🚀 BẮT ĐẦU ĐI"
+            android:textColor="#D32F2F"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnViewSchedule"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1.2"
+            android:background="@drawable/bg_btn_book_ticket"
+            android:text="XEM LỊCH CHIẾU"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
 </LinearLayout>

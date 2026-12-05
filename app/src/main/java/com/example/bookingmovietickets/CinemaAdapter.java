@@ -9,6 +9,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -19,14 +20,25 @@ import java.util.List;
 
 public class CinemaAdapter extends RecyclerView.Adapter<CinemaAdapter.CinemaViewHolder> {
 
+    public interface OnCinemaClickListener {
+        void onCinemaClick(Cinema cinema);
+        void onNavigateClick(Cinema cinema);
+    }
+
     private final Context context;
     private final List<Cinema> cinemaList;
-    private int selectedPosition = -1; // -1 nghĩa là chưa rạp nào được chọn
+    private final OnCinemaClickListener listener;
+    private int selectedPosition = -1; // -1 nghĩa là chưa rạp nào được chọn (không rạp nào bị viền đỏ)
     private String selectedShowtimeText = "";
 
-    public CinemaAdapter(Context context, List<Cinema> cinemaList) {
+    public CinemaAdapter(Context context, List<Cinema> cinemaList, OnCinemaClickListener listener) {
         this.context = context;
         this.cinemaList = cinemaList;
+        this.listener = listener;
+    }
+
+    public CinemaAdapter(Context context, List<Cinema> cinemaList) {
+        this(context, cinemaList, null);
     }
 
     /** Reset lại trạng thái viền đỏ & nút chọn giờ về dạng chưa chọn (viền xám) */
@@ -56,12 +68,16 @@ public class CinemaAdapter extends RecyclerView.Adapter<CinemaAdapter.CinemaView
         holder.tvAddress.setText(item.getAddress());
         holder.tvDistance.setText(item.getDistance());
 
-        // Hiển thị huy hiệu Gần bạn nếu có
+        // Hiển thị huy hiệu Gần bạn nhất nếu có
         holder.tvBadgeNear.setVisibility(item.isNear() ? View.VISIBLE : View.GONE);
 
-        // Nút xem tất cả lịch chiếu rạp này: Nền đỏ, chữ trắng
-        holder.btnViewSchedule.setBackgroundResource(R.drawable.bg_button_primary);
-        holder.btnViewSchedule.setTextColor(Color.WHITE);
+        // Chống xung đột touch event để cho phép cuộn ngang danh sách giờ chiếu mượt mà
+        if (holder.horizontalScrollView != null) {
+            holder.horizontalScrollView.setOnTouchListener((v, event) -> {
+                v.getParent().requestDisallowInterceptTouchEvent(true);
+                return false;
+            });
+        }
 
         // Viền khung rạp: Chỉ rạp nào đang được click (selectedPosition == position) mới có VIỀN ĐỎ, còn lại VIỀN XÁM
         GradientDrawable borderDrawable = new GradientDrawable();
@@ -111,7 +127,6 @@ public class CinemaAdapter extends RecyclerView.Adapter<CinemaAdapter.CinemaView
                 }
 
                 timeTv.setOnClickListener(v -> {
-                    // Tắt chọn giờ ở tất cả các rạp khác
                     if (cinemaList != null) {
                         for (Cinema c : cinemaList) {
                             c.setSelectedShowtime("");
@@ -123,7 +138,6 @@ public class CinemaAdapter extends RecyclerView.Adapter<CinemaAdapter.CinemaView
                     selectedShowtimeText = timeText;
                     notifyDataSetChanged();
 
-                    // Mở SelectCinemaActivity kèm theo giờ đã chọn để lọc phim theo giờ đó
                     Intent intent = new Intent(context, SelectCinemaActivity.class);
                     intent.putExtra("EXTRA_CINEMA_ID", item.getCinemaId());
                     intent.putExtra("EXTRA_CINEMA_NAME", item.getName());
@@ -135,27 +149,47 @@ public class CinemaAdapter extends RecyclerView.Adapter<CinemaAdapter.CinemaView
             }
         }
 
-        // Bấm vào card hoặc nút "XEM TẤT CẢ LỊCH CHIẾU RẠP NÀY" -> Mở TẤT CẢ các phim đang chiếu tại rạp này
-        View.OnClickListener selectAndOpenAction = v -> {
-            if (cinemaList != null) {
-                for (Cinema c : cinemaList) {
-                    c.setSelectedShowtime("");
+        // Bấm nút "🚀 BẮT ĐẦU ĐI" -> Mở Google Maps dẫn đường từng ngã rẽ
+        if (holder.btnNavigate != null) {
+            holder.btnNavigate.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onNavigateClick(item);
                 }
-            }
+            });
+        }
 
+        // Bấm nút "XEM LỊCH CHIẾU" -> Mở SelectCinemaActivity xem danh sách phim trong rạp
+        if (holder.btnViewSchedule != null) {
+            holder.btnViewSchedule.setOnClickListener(v -> {
+                if (cinemaList != null) {
+                    for (Cinema c : cinemaList) {
+                        c.setSelectedShowtime("");
+                    }
+                }
+
+                selectedPosition = holder.getAdapterPosition();
+                selectedShowtimeText = "";
+                notifyDataSetChanged();
+
+                if (listener != null) {
+                    listener.onCinemaClick(item);
+                }
+
+                Intent intent = new Intent(context, SelectCinemaActivity.class);
+                intent.putExtra("EXTRA_CINEMA_ID", item.getCinemaId());
+                intent.putExtra("EXTRA_CINEMA_NAME", item.getName());
+                context.startActivity(intent);
+            });
+        }
+
+        // Bấm vào card rạp -> Đổi sang viền đỏ và thông báo sự kiện
+        holder.cardContainer.setOnClickListener(v -> {
             selectedPosition = holder.getAdapterPosition();
-            selectedShowtimeText = ""; // Xóa bộ lọc giờ cũ
             notifyDataSetChanged();
-
-            Intent intent = new Intent(context, SelectCinemaActivity.class);
-            intent.putExtra("EXTRA_CINEMA_ID", item.getCinemaId());
-            intent.putExtra("EXTRA_CINEMA_NAME", item.getName());
-            // KHÔNG truyền EXTRA_SHOWTIME để hiển thị trọn vẹn tất cả phim đang chiếu tại rạp
-            context.startActivity(intent);
-        };
-
-        holder.btnViewSchedule.setOnClickListener(selectAndOpenAction);
-        holder.cardContainer.setOnClickListener(selectAndOpenAction);
+            if (listener != null) {
+                listener.onCinemaClick(item);
+            }
+        });
     }
 
     @Override
@@ -169,18 +203,21 @@ public class CinemaAdapter extends RecyclerView.Adapter<CinemaAdapter.CinemaView
 
     public static class CinemaViewHolder extends RecyclerView.ViewHolder {
         LinearLayout cardContainer, layoutShowtimes;
+        HorizontalScrollView horizontalScrollView;
         TextView tvBadgeNear, tvName, tvAddress, tvDistance;
-        Button btnViewSchedule;
+        Button btnViewSchedule, btnNavigate;
 
         public CinemaViewHolder(@NonNull View itemView) {
             super(itemView);
             cardContainer = itemView.findViewById(R.id.cardContainer);
             layoutShowtimes = itemView.findViewById(R.id.layoutShowtimes);
+            horizontalScrollView = itemView.findViewById(R.id.horizontalScrollView);
             tvBadgeNear = itemView.findViewById(R.id.tvBadgeNear);
             tvName = itemView.findViewById(R.id.tvCinemaName);
             tvAddress = itemView.findViewById(R.id.tvCinemaAddress);
             tvDistance = itemView.findViewById(R.id.tvDistance);
             btnViewSchedule = itemView.findViewById(R.id.btnViewSchedule);
+            btnNavigate = itemView.findViewById(R.id.btnNavigate);
         }
     }
 }

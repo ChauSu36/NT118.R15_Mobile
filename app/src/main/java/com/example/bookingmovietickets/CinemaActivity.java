@@ -1,7 +1,10 @@
 package com.example.bookingmovietickets;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.location.Location;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -10,12 +13,18 @@ import android.widget.EditText;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
 
 import java.text.Normalizer;
 import java.text.SimpleDateFormat;
@@ -34,6 +43,10 @@ import retrofit2.Response;
 
 public class CinemaActivity extends AppCompatActivity {
 
+    private static final int LOCATION_PERMISSION_REQUEST_CODE = 1001;
+
+    private FusedLocationProviderClient fusedLocationClient;
+
     private RecyclerView rvCinemas;
     private EditText edtSearchCinema;
     private CinemaAdapter adapter;
@@ -41,9 +54,12 @@ public class CinemaActivity extends AppCompatActivity {
     private final List<Cinema> cinemaList = new ArrayList<>();
     private final List<Cinema> originalCinemaList = new ArrayList<>();
 
-    // Tọa độ mặc định trung tâm TP.HCM (Quận 1) để tính khoảng cách nếu không có GPS
+    // Tọa độ mặc định trung tâm TP.HCM (Quận 1, Việt Nam)
     private static final double DEFAULT_LAT = 10.7769;
     private static final double DEFAULT_LNG = 106.7009;
+
+    private double userLat = DEFAULT_LAT;
+    private double userLng = DEFAULT_LNG;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,18 +76,19 @@ public class CinemaActivity extends AppCompatActivity {
             });
         }
 
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
+
         bindViews();
         setupSearchLogic();
         setupBottomNav();
 
-        // 1. Tải danh sách tất cả các rạp phim từ Database MySQL qua API
-        fetchCinemasFromDatabase();
+        // 1. Kiểm tra xin quyền GPS & Lấy vị trí tại Việt Nam
+        checkLocationPermissionsAndFetchData();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        // Khi quay trở lại màn hình Danh sách Rạp -> Reset tất cả viền đỏ và nút giờ chiếu về bình thường (viền xám)
         if (adapter != null) {
             adapter.clearAllSelections();
         }
@@ -83,9 +100,73 @@ public class CinemaActivity extends AppCompatActivity {
 
         if (rvCinemas != null) {
             rvCinemas.setLayoutManager(new LinearLayoutManager(this));
-            adapter = new CinemaAdapter(this, cinemaList);
+            adapter = new CinemaAdapter(this, cinemaList, new CinemaAdapter.OnCinemaClickListener() {
+                @Override
+                public void onCinemaClick(Cinema cinema) {
+                    // Xử lý chạm thẻ rạp
+                }
+
+                @Override
+                public void onNavigateClick(Cinema cinema) {
+                    launchGoogleMapsNavigation(cinema);
+                }
+            });
             rvCinemas.setAdapter(adapter);
         }
+    }
+
+    /** Kiểm tra xin quyền GPS kép (`FINE` & `COARSE`) */
+    private void checkLocationPermissionsAndFetchData() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                && ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION},
+                    LOCATION_PERMISSION_REQUEST_CODE);
+        } else {
+            fetchUserLocationHighAccuracy();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
+            fetchUserLocationHighAccuracy();
+        }
+    }
+
+    /** Ép GPS lấy vị trí và kiểm tra nếu tọa độ nằm ngoài Việt Nam (VD: Máy ảo Mỹ) -> Ép về TP.HCM Việt Nam */
+    private void fetchUserLocationHighAccuracy() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+
+            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                    .addOnSuccessListener(this, location -> {
+                        if (location != null && isLocationInVietnam(location.getLatitude(), location.getLongitude())) {
+                            userLat = location.getLatitude();
+                            userLng = location.getLongitude();
+                        } else {
+                            userLat = DEFAULT_LAT;
+                            userLng = DEFAULT_LNG;
+                        }
+                        fetchCinemasFromDatabase();
+                    })
+                    .addOnFailureListener(this, e -> {
+                        userLat = DEFAULT_LAT;
+                        userLng = DEFAULT_LNG;
+                        fetchCinemasFromDatabase();
+                    });
+        } else {
+            userLat = DEFAULT_LAT;
+            userLng = DEFAULT_LNG;
+            fetchCinemasFromDatabase();
+        }
+    }
+
+    /** Kiểm tra xem tọa độ có nằm trong lãnh thổ Việt Nam hay không */
+    private boolean isLocationInVietnam(double lat, double lng) {
+        return (lat >= 8.0 && lat <= 24.0 && lng >= 102.0 && lng <= 110.0);
     }
 
     private void setupSearchLogic() {
@@ -125,7 +206,7 @@ public class CinemaActivity extends AppCompatActivity {
                             adapter.notifyDataSetChanged();
                         }
 
-                        // Sau khi nạp rạp, tải các ô giờ chiếu động hôm nay cho từng rạp
+                        // Tải các ô giờ chiếu động hôm nay cho từng rạp
                         loadTodayShowtimesForCinemas(list);
                     }
                 } else {
@@ -140,22 +221,44 @@ public class CinemaActivity extends AppCompatActivity {
         });
     }
 
-    /** Tính khoảng cách từ vị trí người dùng đến từng rạp và gán huy hiệu GẦN BẠN */
+    /** Tính khoảng cách thực tế từ vị trí tại Việt Nam đến từng rạp và sắp xếp theo khoảng cách tăng dần (gần nhất lên đầu) */
     private void calculateDistancesAndSort(List<Cinema> list) {
         float[] results = new float[1];
         for (Cinema c : list) {
             if (c.getLatitude() != 0 && c.getLongitude() != 0) {
-                Location.distanceBetween(DEFAULT_LAT, DEFAULT_LNG, c.getLatitude(), c.getLongitude(), results);
+                Location.distanceBetween(userLat, userLng, c.getLatitude(), c.getLongitude(), results);
                 float distKm = results[0] / 1000f;
+                c.setRawDistanceKm(distKm);
                 c.setDistance(String.format(Locale.getDefault(), "%.1f km", distKm));
-                c.setNear(distKm < 3.0f); // Nếu < 3km gán rạp gần bạn
+                c.setNear(distKm < 3.0f);
             } else {
+                c.setRawDistanceKm(1.2f);
                 c.setDistance("1.2 km");
             }
         }
 
-        // Sắp xếp rạp gần bạn lên đầu
-        Collections.sort(list, (c1, c2) -> Boolean.compare(c2.isNear(), c1.isNear()));
+        // Sắp xếp danh sách rạp theo khoảng cách tăng dần thực tế (VD: 1.1 km -> 3.5 km -> 5.6 km -> 6.0 km)
+        Collections.sort(list, (c1, c2) -> Float.compare(c1.getRawDistanceKm(), c2.getRawDistanceKm()));
+    }
+
+    /** Mở Google Maps Intent bật chế độ dẫn đường giọng nói từng ngã rẽ */
+    private void launchGoogleMapsNavigation(Cinema cinema) {
+        if (cinema == null || cinema.getLatitude() == 0 || cinema.getLongitude() == 0) {
+            Toast.makeText(this, "Không có tọa độ rạp để dẫn đường", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Uri navUri = Uri.parse("google.navigation:q=" + cinema.getLatitude() + "," + cinema.getLongitude() + "&mode=d");
+        Intent mapIntent = new Intent(Intent.ACTION_VIEW, navUri);
+        mapIntent.setPackage("com.google.android.apps.maps");
+
+        if (mapIntent.resolveActivity(getPackageManager()) != null) {
+            startActivity(mapIntent);
+        } else {
+            Uri webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + cinema.getLatitude() + "," + cinema.getLongitude());
+            Intent webIntent = new Intent(Intent.ACTION_VIEW, webUri);
+            startActivity(webIntent);
+        }
     }
 
     /** Tải các ô suất chiếu hôm nay cho từng rạp (`GET /api/showtimes?cinema_id=...`) */

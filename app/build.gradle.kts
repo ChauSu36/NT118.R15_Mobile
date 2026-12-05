@@ -45,4 +45,8 @@ dependencies {
     annotationProcessor("com.github.bumptech.glide:compiler:4.16.0")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    // Bản đồ MapLibre mã nguồn mở (thay thế Mapbox, không cần token)
+    implementation("org.maplibre.gl:android-sdk:13.6.1")
+    // Lấy tọa độ GPS của người dùng
+    implementation("com.google.android.gms:play-services-location:21.3.0")
 }

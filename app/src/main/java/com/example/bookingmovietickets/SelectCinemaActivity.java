@@ -1,6 +1,9 @@
 package com.example.bookingmovietickets;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.location.Location;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -12,20 +15,27 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationServices;
+import com.google.android.gms.location.Priority;
+
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import retrofit2.Call;
@@ -45,11 +55,19 @@ public class SelectCinemaActivity extends AppCompatActivity {
     private final List<ShowtimeGroup> originalGroupList = new ArrayList<>();
 
     private final List<ShowtimeGroup> allFetchedGroups = new ArrayList<>();
+    private final Map<Integer, Cinema> cinemaMap = new HashMap<>();
 
     private DateChipAdapter dateChipAdapter;
     private final List<String> dateList = new ArrayList<>(); // "YYYY-MM-DD"
     private final List<String> displayList = new ArrayList<>(); // "02/12"
     private final List<String> dayNameList = new ArrayList<>(); // "Hôm nay", "Ngày mai"...
+
+    private FusedLocationProviderClient fusedLocationClient;
+    private static final double DEFAULT_LAT = 10.7769; // TP.HCM
+    private static final double DEFAULT_LNG = 106.7009;
+
+    private double userLat = DEFAULT_LAT;
+    private double userLng = DEFAULT_LNG;
 
     private int currentMovieId = -1;
     private int currentCinemaId = -1;
@@ -80,10 +98,15 @@ public class SelectCinemaActivity extends AppCompatActivity {
             });
         }
 
+        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
+
         readIntentData();
         bindViews();
         displayIntentData();
         setupEvents();
+
+        // Tải vị trí GPS thực tế & tọa độ các rạp
+        fetchUserLocationAndCinemas();
 
         if (currentCinemaId != -1) {
             // Đặt hint ô tìm kiếm khi mở từ danh sách Rạp
@@ -98,6 +121,46 @@ public class SelectCinemaActivity extends AppCompatActivity {
             if (currentMovieId == -1) currentMovieId = 1;
             loadAllShowtimesForMovie(currentMovieId);
         }
+    }
+
+    private void fetchUserLocationAndCinemas() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+
+            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                    .addOnSuccessListener(this, location -> {
+                        if (location != null && (location.getLatitude() >= 8.0 && location.getLatitude() <= 24.0)) {
+                            userLat = location.getLatitude();
+                            userLng = location.getLongitude();
+                        }
+                        loadCinemaCoordinatesFromApi();
+                    })
+                    .addOnFailureListener(this, e -> loadCinemaCoordinatesFromApi());
+        } else {
+            loadCinemaCoordinatesFromApi();
+        }
+    }
+
+    /** Gọi API `GET /api/cinemas` lấy tọa độ thực tế của tất cả các rạp */
+    private void loadCinemaCoordinatesFromApi() {
+        ApiClient.getApiService().getAllCinemas().enqueue(new Callback<CinemaResponse>() {
+            @Override
+            public void onResponse(Call<CinemaResponse> call, Response<CinemaResponse> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                    for (Cinema c : response.body().getDuLieu()) {
+                        cinemaMap.put(c.getCinemaId(), c);
+                    }
+                    if (!allFetchedGroups.isEmpty() && selectedDate != null && !selectedDate.isEmpty()) {
+                        filterGroupsByDate(selectedDate);
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(Call<CinemaResponse> call, Throwable t) {
+                // Ignore
+            }
+        });
     }
 
     private void readIntentData() {
@@ -349,9 +412,11 @@ public class SelectCinemaActivity extends AppCompatActivity {
         }
     }
 
-    /** Lọc các rạp/phim và suất chiếu thực tế thuộc về ngày được chọn */
+    /** Lọc các rạp/phim và suất chiếu thực tế thuộc về ngày được chọn, tính khoảng cách GPS & sắp xếp rạp gần nhất lên vị trí số 1 */
     private void filterGroupsByDate(String dateStr) {
         groupList.clear();
+        float[] results = new float[1];
+
         for (ShowtimeGroup g : allFetchedGroups) {
             if (g.getShowtimes() != null) {
                 List<ShowtimeItem> validSlots = new ArrayList<>();
@@ -368,16 +433,35 @@ public class SelectCinemaActivity extends AppCompatActivity {
                     }
                 }
 
-                // Nếu người dùng chọn giờ chiếu cụ thể (VD: "16:45") từ màn hình Rạp chiếu -> Chỉ hiển thị phim nào có suất chiếu ở giờ đó!
                 if (!validSlots.isEmpty() && hasMatchingHour) {
                     ShowtimeGroup newGroup = new ShowtimeGroup(
                             g.getCinemaId(), g.getCinemaName(), g.getCinemaAddress(),
                             g.getMovieId(), g.getMovieTitle(), g.getDurationMinutes(),
                             g.getGenre(), g.getPosterUrl(), g.getAgeRating(), validSlots
                     );
+
+                    // Đo khoảng cách GPS chuẩn từ vị trí thực tế của người dùng tới rạp
+                    if (g.getCinemaId() != null && cinemaMap.containsKey(g.getCinemaId())) {
+                        Cinema c = cinemaMap.get(g.getCinemaId());
+                        if (c != null && c.getLatitude() != 0 && c.getLongitude() != 0) {
+                            Location.distanceBetween(userLat, userLng, c.getLatitude(), c.getLongitude(), results);
+                            float distKm = results[0] / 1000f;
+                            newGroup.setRawDistanceKm(distKm);
+                            newGroup.setFormattedDistance(String.format(Locale.getDefault(), "%.1f km", distKm));
+                        }
+                    }
+
                     groupList.add(newGroup);
                 }
             }
+        }
+
+        // Sắp xếp các rạp theo thứ tự khoảng cách tăng dần (gần nhất lên vị trí số 1) luôn cho mọi luồng
+        Collections.sort(groupList, (g1, g2) -> Float.compare(g1.getRawDistanceKm(), g2.getRawDistanceKm()));
+
+        // Gán duy nhất rạp đứng đầu tiên là "Gần bạn nhất"
+        for (int i = 0; i < groupList.size(); i++) {
+            groupList.get(i).setClosest(i == 0);
         }
 
         originalGroupList.clear();

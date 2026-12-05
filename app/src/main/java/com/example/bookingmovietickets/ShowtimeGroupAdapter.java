@@ -47,7 +47,12 @@ public class ShowtimeGroupAdapter extends RecyclerView.Adapter<ShowtimeGroupAdap
 
         String subtitle = "";
         if (group.getCinemaAddress() != null) {
-            subtitle = "📍 " + group.getCinemaAddress() + " • Gần bạn (1.2 km)";
+            String dist = group.getFormattedDistance() != null ? group.getFormattedDistance() : "1.1 km";
+            if (group.isClosest()) {
+                subtitle = "📍 " + group.getCinemaAddress() + " • Gần bạn nhất (" + dist + ")";
+            } else {
+                subtitle = "📍 " + group.getCinemaAddress() + " • " + dist;
+            }
         } else if (group.getGenre() != null || group.getDurationMinutes() != null) {
             String genre = group.getGenre() != null ? "Thể loại: " + group.getGenre() : "";
             String duration = group.getDurationMinutes() != null ? " • " + group.getDurationMinutes() + " phút" : "";

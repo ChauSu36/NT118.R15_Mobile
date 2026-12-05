@@ -25,6 +25,7 @@ public class Cinema {
 
     // Fields phục vụ UI
     private String distance = "1.2 km";
+    private float rawDistanceKm = 0f;
     private boolean isNear = false;
     private List<String> showtimes;
     private String selectedShowtime = "";
@@ -69,6 +70,14 @@ public class Cinema {
 
     public void setDistance(String distance) {
         this.distance = distance;
+    }
+
+    public float getRawDistanceKm() {
+        return rawDistanceKm;
+    }
+
+    public void setRawDistanceKm(float rawDistanceKm) {
+        this.rawDistanceKm = rawDistanceKm;
     }
 
     public boolean isNear() {

@@ -38,6 +38,11 @@ public class ShowtimeGroup {
     @SerializedName("showtimes")
     private List<ShowtimeItem> showtimes;
 
+    // Các trường khoảng cách phục vụ UI
+    private String formattedDistance = "";
+    private float rawDistanceKm = 0f;
+    private boolean isClosest = false;
+
     public ShowtimeGroup() {}
 
     public ShowtimeGroup(Integer cinemaId, String cinemaName, String cinemaAddress,
@@ -94,5 +99,29 @@ public class ShowtimeGroup {
 
     public List<ShowtimeItem> getShowtimes() {
         return showtimes;
+    }
+
+    public String getFormattedDistance() {
+        return formattedDistance;
+    }
+
+    public void setFormattedDistance(String formattedDistance) {
+        this.formattedDistance = formattedDistance;
+    }
+
+    public float getRawDistanceKm() {
+        return rawDistanceKm;
+    }
+
+    public void setRawDistanceKm(float rawDistanceKm) {
+        this.rawDistanceKm = rawDistanceKm;
+    }
+
+    public boolean isClosest() {
+        return isClosest;
+    }
+
+    public void setClosest(boolean closest) {
+        isClosest = closest;
     }
 }
