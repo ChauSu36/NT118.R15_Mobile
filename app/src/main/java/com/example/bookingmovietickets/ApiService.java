@@ -97,4 +97,13 @@ public interface ApiService {
 
     @GET("api/showtimes/{showtimeId}/seats")
     Call<SeatMapResponse> getSeatsByShowtime(@Path("showtimeId") int showtimeId);
+
+    @GET("api/snacks")
+    Call<SnackResponse> getSnacks();
+
+    @GET("api/promotions")
+    Call<PromotionResponse> getPromotions();
+
+    @POST("api/promotions/apply")
+    Call<ApplyPromotionResponse> applyPromotion(@Body ApplyPromotionRequest request);
 }

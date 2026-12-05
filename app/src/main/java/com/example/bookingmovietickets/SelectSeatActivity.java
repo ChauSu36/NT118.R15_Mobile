@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
@@ -19,8 +20,11 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.gson.Gson;
 
 import java.text.DecimalFormat;
 import java.util.ArrayList;
@@ -28,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -53,11 +58,15 @@ public class SelectSeatActivity extends AppCompatActivity {
     // Quản lý danh sách ghế đã chọn
     private final List<SelectedSeatInfo> selectedSeats = new ArrayList<>();
 
+    // Danh sách Bắp Nước & Khuyến Mãi từ Backend
+    private final List<Snack> snackList = new ArrayList<>();
+    private final List<Promotion> promotionList = new ArrayList<>();
+
     // Các biến giá trị tổng tiền
     private int ticketTotal = 0;
-    private int comboTotal = 89000; // Mặc định Combo 2
-    private int discountTotal = 30000; // Mặc định Voucher 30k
-    private String selectedVoucherCode = "CQS30K";
+    private int comboTotal = 0;
+    private int discountTotal = 0;
+    private String selectedVoucherCode = "";
 
     private final DecimalFormat formatter = new DecimalFormat("#,###");
 
@@ -382,6 +391,9 @@ public class SelectSeatActivity extends AppCompatActivity {
                     }
 
                     recalculateAndRefreshUI();
+                    if (!selectedVoucherCode.isEmpty()) {
+                        applyPromotionFromApi(selectedVoucherCode);
+                    }
                 });
 
                 rowLayout.addView(tvSeat);
@@ -442,44 +454,54 @@ public class SelectSeatActivity extends AppCompatActivity {
         }
     }
 
+    /** Mở BottomSheet Chọn Combo Bắp Nước Tải Động Từ API (`GET /api/snacks`) */
     private void showComboDialog() {
         BottomSheetDialog bottomSheetDialog = new BottomSheetDialog(this);
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_select_combo, null);
         bottomSheetDialog.setContentView(dialogView);
 
-        View cardCombo1 = dialogView.findViewById(R.id.card_combo_1);
-        View cardCombo2 = dialogView.findViewById(R.id.card_combo_2);
-        View cardCombo3 = dialogView.findViewById(R.id.card_combo_3);
+        RecyclerView rvSnacks = dialogView.findViewById(R.id.rv_snacks_dialog);
         View btnClose = dialogView.findViewById(R.id.btn_close_combo_dialog);
+        View btnConfirm = dialogView.findViewById(R.id.btn_confirm_combo);
 
-        if (comboTotal == 69000 && cardCombo1 != null) {
-            cardCombo1.setBackgroundResource(R.drawable.bg_option_card_selected);
-        } else if (comboTotal == 89000 && cardCombo2 != null) {
-            cardCombo2.setBackgroundResource(R.drawable.bg_option_card_selected);
-        } else if (comboTotal == 129000 && cardCombo3 != null) {
-            cardCombo3.setBackgroundResource(R.drawable.bg_option_card_selected);
+        if (rvSnacks != null) {
+            rvSnacks.setLayoutManager(new LinearLayoutManager(this));
         }
 
-        if (cardCombo1 != null) {
-            cardCombo1.setOnClickListener(v -> {
-                comboTotal = 69000;
-                recalculateAndRefreshUI();
-                bottomSheetDialog.dismiss();
-            });
-        }
+        // Gọi API `GET /api/snacks` lấy danh sách bắp nước từ MySQL Database
+        ApiClient.getApiService().getSnacks().enqueue(new Callback<SnackResponse>() {
+            @Override
+            public void onResponse(Call<SnackResponse> call, Response<SnackResponse> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                    List<Snack> apiSnacks = response.body().getDuLieu();
+                    if (snackList.isEmpty()) {
+                        snackList.addAll(apiSnacks);
+                    }
+                    if (rvSnacks != null) {
+                        SnackAdapter adapter = new SnackAdapter(SelectSeatActivity.this, snackList, () -> {
+                            // Tự động cộng tổng tiền bắp nước
+                            calculateComboTotalFromList();
+                        });
+                        rvSnacks.setAdapter(adapter);
+                    }
+                } else {
+                    Toast.makeText(SelectSeatActivity.this, "Không thể tải danh sách bắp nước", Toast.LENGTH_SHORT).show();
+                }
+            }
 
-        if (cardCombo2 != null) {
-            cardCombo2.setOnClickListener(v -> {
-                comboTotal = 89000;
-                recalculateAndRefreshUI();
-                bottomSheetDialog.dismiss();
-            });
-        }
+            @Override
+            public void onFailure(Call<SnackResponse> call, Throwable t) {
+                Toast.makeText(SelectSeatActivity.this, "Lỗi kết nối bắp nước: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
 
-        if (cardCombo3 != null) {
-            cardCombo3.setOnClickListener(v -> {
-                comboTotal = 129000;
+        if (btnConfirm != null) {
+            btnConfirm.setOnClickListener(v -> {
+                calculateComboTotalFromList();
                 recalculateAndRefreshUI();
+                if (!selectedVoucherCode.isEmpty()) {
+                    applyPromotionFromApi(selectedVoucherCode);
+                }
                 bottomSheetDialog.dismiss();
             });
         }
@@ -491,47 +513,67 @@ public class SelectSeatActivity extends AppCompatActivity {
         bottomSheetDialog.show();
     }
 
+    /** Tính tổng tiền bắp nước từ danh sách món đã chọn số lượng */
+    private void calculateComboTotalFromList() {
+        comboTotal = 0;
+        for (Snack snack : snackList) {
+            if (snack.getQuantity() > 0) {
+                comboTotal += (int) (snack.getPrice() * snack.getQuantity());
+            }
+        }
+        recalculateAndRefreshUI();
+    }
+
+    /** Mở BottomSheet Chọn Khuyến Mãi / Voucher Tải Động Từ API (`GET /api/promotions`) */
     private void showVoucherDialog() {
         BottomSheetDialog bottomSheetDialog = new BottomSheetDialog(this);
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_select_voucher, null);
         bottomSheetDialog.setContentView(dialogView);
 
-        View card30k = dialogView.findViewById(R.id.card_voucher_30k);
-        View card50k = dialogView.findViewById(R.id.card_voucher_50k);
-        View card100k = dialogView.findViewById(R.id.card_voucher_100k);
+        RecyclerView rvPromotions = dialogView.findViewById(R.id.rv_promotions_dialog);
         View btnClose = dialogView.findViewById(R.id.btn_close_voucher_dialog);
+        EditText etCodeInput = dialogView.findViewById(R.id.et_voucher_code_input);
+        View btnApplyInput = dialogView.findViewById(R.id.btn_apply_code_input);
 
-        if (discountTotal == 30000 && card30k != null) {
-            card30k.setBackgroundResource(R.drawable.bg_option_card_selected);
-        } else if (discountTotal == 50000 && card50k != null) {
-            card50k.setBackgroundResource(R.drawable.bg_option_card_selected);
-        } else if (discountTotal == 100000 && card100k != null) {
-            card100k.setBackgroundResource(R.drawable.bg_option_card_selected);
+        if (rvPromotions != null) {
+            rvPromotions.setLayoutManager(new LinearLayoutManager(this));
         }
 
-        if (card30k != null) {
-            card30k.setOnClickListener(v -> {
-                discountTotal = 30000;
-                selectedVoucherCode = "CQS30K";
-                recalculateAndRefreshUI();
-                bottomSheetDialog.dismiss();
-            });
-        }
+        // Gọi API `GET /api/promotions` lấy danh sách khuyến mãi còn hạn từ MySQL Database
+        ApiClient.getApiService().getPromotions().enqueue(new Callback<PromotionResponse>() {
+            @Override
+            public void onResponse(Call<PromotionResponse> call, Response<PromotionResponse> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                    List<Promotion> apiPromos = response.body().getDuLieu();
+                    promotionList.clear();
+                    promotionList.addAll(apiPromos);
 
-        if (card50k != null) {
-            card50k.setOnClickListener(v -> {
-                discountTotal = 50000;
-                selectedVoucherCode = "CQS50K";
-                recalculateAndRefreshUI();
-                bottomSheetDialog.dismiss();
-            });
-        }
+                    if (rvPromotions != null) {
+                        PromotionAdapter adapter = new PromotionAdapter(SelectSeatActivity.this, promotionList, promo -> {
+                            applyPromotionFromApi(promo.getCode());
+                            bottomSheetDialog.dismiss();
+                        });
+                        rvPromotions.setAdapter(adapter);
+                    }
+                } else {
+                    Toast.makeText(SelectSeatActivity.this, "Không thể tải danh sách khuyến mãi", Toast.LENGTH_SHORT).show();
+                }
+            }
 
-        if (card100k != null) {
-            card100k.setOnClickListener(v -> {
-                discountTotal = 100000;
-                selectedVoucherCode = "MOVIE100K";
-                recalculateAndRefreshUI();
+            @Override
+            public void onFailure(Call<PromotionResponse> call, Throwable t) {
+                Toast.makeText(SelectSeatActivity.this, "Lỗi kết nối khuyến mãi: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        if (btnApplyInput != null && etCodeInput != null) {
+            btnApplyInput.setOnClickListener(v -> {
+                String inputCode = etCodeInput.getText().toString().trim();
+                if (inputCode.isEmpty()) {
+                    Toast.makeText(SelectSeatActivity.this, "Vui lòng nhập mã khuyến mãi!", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                applyPromotionFromApi(inputCode);
                 bottomSheetDialog.dismiss();
             });
         }
@@ -543,12 +585,64 @@ public class SelectSeatActivity extends AppCompatActivity {
         bottomSheetDialog.show();
     }
 
+    /** Gọi API Tạm Tính Tiền & Giảm Giá (`POST /api/promotions/apply`) */
+    private void applyPromotionFromApi(String code) {
+        if (code == null || code.trim().isEmpty()) return;
+
+        double orderTotal = ticketTotal + comboTotal;
+        if (orderTotal <= 0) {
+            Toast.makeText(this, "Vui lòng chọn ghế hoặc bắp nước trước khi áp mã!", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        ApplyPromotionRequest request = new ApplyPromotionRequest(code.trim(), orderTotal);
+
+        ApiClient.getApiService().applyPromotion(request).enqueue(new Callback<ApplyPromotionResponse>() {
+            @Override
+            public void onResponse(Call<ApplyPromotionResponse> call, Response<ApplyPromotionResponse> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                    ApplyPromotionResponse.ApplyPromotionData resData = response.body().getDuLieu();
+                    discountTotal = (int) resData.getDiscountAmount();
+                    selectedVoucherCode = resData.getCode();
+                    recalculateAndRefreshUI();
+
+                    Toast.makeText(SelectSeatActivity.this, "Áp dụng mã " + selectedVoucherCode + " thành công!", Toast.LENGTH_LONG).show();
+                } else {
+                    // Đọc câu thông báo lỗi chuẩn từ Backend (`chiTiet`)
+                    try (ResponseBody errorBody = response.errorBody()) {
+                        if (errorBody != null) {
+                            String errJson = errorBody.string();
+                            ApplyPromotionResponse errRes = new Gson().fromJson(errJson, ApplyPromotionResponse.class);
+                            if (errRes != null && errRes.getChiTiet() != null) {
+                                Toast.makeText(SelectSeatActivity.this, errRes.getChiTiet(), Toast.LENGTH_LONG).show();
+                                discountTotal = 0;
+                                selectedVoucherCode = "";
+                                recalculateAndRefreshUI();
+                                return;
+                            }
+                        }
+                    } catch (Exception ignored) {}
+
+                    Toast.makeText(SelectSeatActivity.this, "Mã khuyến mãi không hợp lệ!", Toast.LENGTH_SHORT).show();
+                    discountTotal = 0;
+                    selectedVoucherCode = "";
+                    recalculateAndRefreshUI();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<ApplyPromotionResponse> call, Throwable t) {
+                Toast.makeText(SelectSeatActivity.this, "Lỗi kết nối khuyến mãi: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /** Cập nhật tính toán tiền vé, combo, giảm giá và hiển thị lại toàn bộ UI */
     private void recalculateAndRefreshUI() {
         ticketTotal = 0;
         StringBuilder seatNamesSb = new StringBuilder();
         int sweetboxCount = 0;
         int vipCount = 0;
-        int regCount = 0;
 
         for (int i = 0; i < selectedSeats.size(); i++) {
             SelectedSeatInfo seat = selectedSeats.get(i);
@@ -556,7 +650,6 @@ public class SelectSeatActivity extends AppCompatActivity {
 
             if (seat.isSweetbox) sweetboxCount++;
             else if (seat.isVip) vipCount++;
-            else regCount++;
 
             if (seatNamesSb.length() > 0) seatNamesSb.append(", ");
             seatNamesSb.append(seat.name);
