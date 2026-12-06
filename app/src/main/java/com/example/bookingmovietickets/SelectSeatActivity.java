@@ -67,6 +67,9 @@ public class SelectSeatActivity extends AppCompatActivity {
     private int comboTotal = 0;
     private int discountTotal = 0;
     private String selectedVoucherCode = "";
+    private String pendingVoucherCode = "";
+    private double pendingMinOrderValue = 0;
+    private boolean hasShownMinOrderWarning = false;
 
     private final DecimalFormat formatter = new DecimalFormat("#,###");
 
@@ -109,6 +112,12 @@ public class SelectSeatActivity extends AppCompatActivity {
         displayIntentData();
         setupEvents();
         recalculateAndRefreshUI();
+
+        pendingVoucherCode = SharedPrefManager.getInstance(this).getPendingVoucherCode();
+        SharedPrefManager.getInstance(this).clearPendingVoucherCode();
+        if (!pendingVoucherCode.isEmpty()) {
+            fetchPromotionDetailsForPending(pendingVoucherCode);
+        }
 
         // Tải sơ đồ ghế thật từ Database MySQL qua API Backend
         if (currentShowtimeId != -1) {
@@ -637,6 +646,28 @@ public class SelectSeatActivity extends AppCompatActivity {
         });
     }
 
+    private void fetchPromotionDetailsForPending(String code) {
+        ApiClient.getApiService().getPromotions().enqueue(new Callback<PromotionResponse>() {
+            @Override
+            public void onResponse(Call<PromotionResponse> call, Response<PromotionResponse> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                    for (Promotion p : response.body().getDuLieu()) {
+                        if (p.getCode() != null && p.getCode().equalsIgnoreCase(code)) {
+                            pendingMinOrderValue = p.getMinOrderValue();
+                            break;
+                        }
+                    }
+                    recalculateAndRefreshUI();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<PromotionResponse> call, Throwable t) {
+                // Ignore
+            }
+        });
+    }
+
     /** Cập nhật tính toán tiền vé, combo, giảm giá và hiển thị lại toàn bộ UI */
     private void recalculateAndRefreshUI() {
         ticketTotal = 0;
@@ -653,6 +684,22 @@ public class SelectSeatActivity extends AppCompatActivity {
 
             if (seatNamesSb.length() > 0) seatNamesSb.append(", ");
             seatNamesSb.append(seat.name);
+        }
+
+        int orderTotal = ticketTotal + comboTotal;
+        if (!pendingVoucherCode.isEmpty() && selectedVoucherCode.isEmpty() && orderTotal > 0) {
+            if (orderTotal >= pendingMinOrderValue) {
+                hasShownMinOrderWarning = false;
+                String codeToApply = pendingVoucherCode;
+                pendingVoucherCode = "";
+                applyPromotionFromApi(codeToApply);
+                return;
+            } else {
+                if (!hasShownMinOrderWarning) {
+                    hasShownMinOrderWarning = true;
+                    Toast.makeText(this, "Mã " + pendingVoucherCode + " yêu cầu đơn hàng tối thiểu " + formatter.format(pendingMinOrderValue) + " đ.", Toast.LENGTH_LONG).show();
+                }
+            }
         }
 
         if (tvTicketLabel != null) {
@@ -686,6 +733,10 @@ public class SelectSeatActivity extends AppCompatActivity {
             if (tvAppliedVoucher != null) tvAppliedVoucher.setText("Đã áp dụng mã " + selectedVoucherCode);
             if (tvVoucherStatus != null) tvVoucherStatus.setText("Giảm -" + formatter.format(discountTotal) + " đ");
             if (tvDiscountPrice != null) tvDiscountPrice.setText("- " + formatter.format(discountTotal) + " đ");
+        } else if (!pendingVoucherCode.isEmpty()) {
+            if (tvAppliedVoucher != null) tvAppliedVoucher.setText("Mã " + pendingVoucherCode + " (Tối thiểu " + formatter.format(pendingMinOrderValue) + " đ)");
+            if (tvVoucherStatus != null) tvVoucherStatus.setText("0 đ");
+            if (tvDiscountPrice != null) tvDiscountPrice.setText("0 đ");
         } else {
             if (tvAppliedVoucher != null) tvAppliedVoucher.setText("Chưa áp dụng mã giảm giá");
             if (tvVoucherStatus != null) tvVoucherStatus.setText("0 đ");

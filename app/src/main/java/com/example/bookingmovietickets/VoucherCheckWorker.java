@@ -1,0 +1,111 @@
+package com.example.bookingmovietickets;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.text.TextUtils;
+
+import androidx.annotation.NonNull;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import retrofit2.Response;
+
+public class VoucherCheckWorker extends Worker {
+
+    private static final String CHANNEL_ID = "CQS_VOUCHER_CHANNEL";
+    private static final String PREF_NAME = "CqsVoucherPrefs";
+    private static final String KEY_SEEN_IDS = "seenPromotionIds";
+
+    public VoucherCheckWorker(@NonNull Context context, @NonNull WorkerParameters workerParams) {
+        super(context, workerParams);
+    }
+
+    @NonNull
+    @Override
+    public Result doWork() {
+        try {
+            Response<PromotionResponse> response = ApiClient.getApiService().getPromotions().execute();
+            if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                List<Promotion> promos = response.body().getDuLieu();
+
+                SharedPreferences prefs = getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+                String seenIdsStr = prefs.getString(KEY_SEEN_IDS, "");
+                Set<String> seenIds = new HashSet<>();
+                if (!seenIdsStr.isEmpty()) {
+                    for (String id : seenIdsStr.split(",")) {
+                        seenIds.add(id.trim());
+                    }
+                }
+
+                boolean hasNewVoucher = false;
+                StringBuilder newVoucherTitles = new StringBuilder();
+
+                for (Promotion promo : promos) {
+                    String promoIdStr = String.valueOf(promo.getPromotionId());
+                    if (!seenIds.contains(promoIdStr)) {
+                        // Phát hiện voucher hoàn toàn mới!
+                        hasNewVoucher = true;
+                        seenIds.add(promoIdStr);
+                        if (newVoucherTitles.length() > 0) newVoucherTitles.append(", ");
+                        newVoucherTitles.append(promo.getTitle());
+                    }
+                }
+
+                if (hasNewVoucher) {
+                    // Lưu lại danh sách ID đã thấy
+                    prefs.edit().putString(KEY_SEEN_IDS, TextUtils.join(",", seenIds)).apply();
+
+                    // Bắn thông báo đẩy ra thanh trạng thái ngay cả khi tắt app
+                    triggerBackgroundPushNotification(getApplicationContext(), "🎁 Có ưu đãi mới: " + newVoucherTitles.toString());
+                }
+            }
+            return Result.success();
+        } catch (Exception e) {
+            return Result.retry();
+        }
+    }
+
+    private void triggerBackgroundPushNotification(Context context, String message) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            CharSequence name = "Thông Báo Voucher & Khuyến Mãi CQS";
+            String description = "Nhắc nhở voucher khuyến mãi sắp hết hạn và mới";
+            int importance = NotificationManager.IMPORTANCE_DEFAULT;
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, name, importance);
+            channel.setDescription(description);
+
+            NotificationManager notificationManager = context.getSystemService(NotificationManager.class);
+            if (notificationManager != null) {
+                notificationManager.createNotificationChannel(channel);
+            }
+        }
+
+        Intent intent = new Intent(context, NotificationActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                context, 999, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("🎁 CQS Cinema - Ưu Đãi Mới!")
+                .setContentText(message)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true);
+
+        try {
+            NotificationManagerCompat notificationManager = NotificationManagerCompat.from(context);
+            notificationManager.notify(8888, builder.build());
+        } catch (SecurityException ignored) {}
+    }
+}

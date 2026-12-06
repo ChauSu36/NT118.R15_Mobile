@@ -20,6 +20,11 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 import com.bumptech.glide.Glide;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -27,6 +32,7 @@ import com.google.android.material.chip.ChipGroup;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -78,6 +84,22 @@ public class HomeActivity extends AppCompatActivity {
 
         // Tải danh sách phim từ Database MySQL qua API Backend (Now showing & Coming soon)
         fetchMoviesFromDatabase();
+
+        // Đặt lịch WorkManager chạy ngầm kiểm tra voucher mới mỗi 15 phút ngay cả khi tắt app
+        Constraints constraints = new Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build();
+
+        PeriodicWorkRequest voucherWorkRequest = new PeriodicWorkRequest.Builder(
+                VoucherCheckWorker.class, 15, TimeUnit.MINUTES)
+                .setConstraints(constraints)
+                .build();
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                "VoucherCheckWork",
+                ExistingPeriodicWorkPolicy.KEEP,
+                voucherWorkRequest
+        );
     }
 
     @Override
@@ -471,7 +493,12 @@ public class HomeActivity extends AppCompatActivity {
         findViewById(R.id.nav_profile).setOnClickListener(v -> {
             Intent intent = new Intent(HomeActivity.this, ProfileActivity.class);
             startActivity(intent);
-            overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+            overridePendingTitleTransition(); // custom or standard
         });
+    }
+
+    private void overridePendingTitleTransition() {
+        finish();
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 }

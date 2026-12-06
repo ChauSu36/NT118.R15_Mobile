@@ -49,4 +49,6 @@ dependencies {
     implementation("org.maplibre.gl:android-sdk:13.6.1")
     // Lấy tọa độ GPS của người dùng
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    // WorkManager kiểm tra voucher ngầm định kỳ ngay cả khi tắt app
+    implementation("androidx.work:work-runtime:2.9.0")
 }

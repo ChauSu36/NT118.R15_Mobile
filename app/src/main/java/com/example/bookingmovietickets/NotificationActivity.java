@@ -1,26 +1,46 @@
 package com.example.bookingmovietickets;
 
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class NotificationActivity extends AppCompatActivity {
 
+    private static final String CHANNEL_ID = "CQS_VOUCHER_CHANNEL";
+    private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 2002;
+
     private RecyclerView rvNotifications;
     private NotificationAdapter adapter;
-    private List<Notification> notificationList;
+    private final List<NotificationItem> notificationList = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,53 +57,141 @@ public class NotificationActivity extends AppCompatActivity {
             });
         }
 
+        bindViews();
+        setupBottomNav();
+
+        // 1. Khởi tạo Notification Channel cho đẩy thông báo ra thanh trạng thái
+        createNotificationChannel();
+
+        // 2. Xin quyền gửi thông báo trên Android 13+
+        checkNotificationPermission();
+
+        // 3. Tải danh sách voucher từ API Backend & Nhắc hạn
+        fetchPromotionsAndNotify();
+    }
+
+    private void bindViews() {
         rvNotifications = findViewById(R.id.rvNotifications);
         if (rvNotifications != null) {
             rvNotifications.setLayoutManager(new LinearLayoutManager(this));
-        }
-
-        // 1. Khởi tạo dữ liệu mẫu
-        initDummyData();
-
-        // 2. Gán Adapter đổ dữ liệu vào RecyclerView
-        adapter = new NotificationAdapter(this, notificationList);
-        if (rvNotifications != null) {
+            adapter = new NotificationAdapter(this, notificationList, item -> {
+                SharedPrefManager.getInstance(this).setPendingVoucherCode(item.getCode());
+                Toast.makeText(this, "Đã lưu mã " + item.getCode() + "! Hãy chọn ghế để áp dụng tự động.", Toast.LENGTH_LONG).show();
+                openHome();
+            });
             rvNotifications.setAdapter(adapter);
         }
-
-        // 3. Cài đặt click chuyển tab Bottom Nav
-        setupBottomNav();
     }
 
-    private void initDummyData() {
-        notificationList = new ArrayList<>();
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            CharSequence name = "Thông Báo Voucher & Khuyến Mãi CQS";
+            String description = "Nhắc nhở voucher khuyến mãi sắp hết hạn";
+            int importance = NotificationManager.IMPORTANCE_DEFAULT;
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, name, importance);
+            channel.setDescription(description);
 
-        notificationList.add(new Notification(
-                "NHẮC NHỚ SUẤT CHIẾU SẮP ĐẾN",
-                "LẬT MẶT 7: ONE WISH",
-                "Suất: 18:30 • Phòng 01",
-                "30 phút nữa",
-                Notification.TYPE_REMINDER,
-                "XEM MÃ QR SOÁT VÉ"
-        ));
+            NotificationManager notificationManager = getSystemService(NotificationManager.class);
+            if (notificationManager != null) {
+                notificationManager.createNotificationChannel(channel);
+            }
+        }
+    }
 
-        notificationList.add(new Notification(
-                "ĐẶT VÉ THÀNH CÔNG",
-                "LẬT MẶT 7: ONE WISH",
-                "Vé: F5, F6 • CQS Nguyễn Trãi",
-                "10 phút trước",
-                Notification.TYPE_SUCCESS,
-                "Xem chi tiết hóa đơn >"
-        ));
+    private void checkNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST_CODE);
+            }
+        }
+    }
 
-        notificationList.add(new Notification(
-                "TẶNG VOUCHER GIẢM 30K",
-                "Mã CQS30K",
-                "Áp dụng cho tất cả phim tại CQS Cinema",
-                "2 giờ trước",
-                Notification.TYPE_VOUCHER,
-                "Áp dụng ngay >"
-        ));
+    /** Gọi API `GET /api/promotions` nạp danh sách voucher thật & nhắc nhở sắp hết hạn */
+    private void fetchPromotionsAndNotify() {
+        ApiClient.getApiService().getPromotions().enqueue(new Callback<PromotionResponse>() {
+            @Override
+            public void onResponse(Call<PromotionResponse> call, Response<PromotionResponse> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                    List<Promotion> promos = response.body().getDuLieu();
+                    processPromotionsData(promos);
+                } else {
+                    Toast.makeText(NotificationActivity.this, "Không thể tải danh sách thông báo", Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<PromotionResponse> call, Throwable t) {
+                Toast.makeText(NotificationActivity.this, "Lỗi kết nối thông báo: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /** Bóc tách ngày hết hạn `end_date`, tính số ngày còn lại và đẩy thông báo thanh trạng thái */
+    private void processPromotionsData(List<Promotion> promos) {
+        notificationList.clear();
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+        Date today = new Date();
+
+        for (Promotion promo : promos) {
+            try {
+                Date endDate = sdf.parse(promo.getEndDate());
+                long diffMs = endDate != null ? endDate.getTime() - today.getTime() : 0;
+                long daysLeft = TimeUnit.MILLISECONDS.toDays(diffMs);
+                if (daysLeft < 0) daysLeft = 0;
+
+                boolean isExpiringSoon = (daysLeft <= 3);
+
+                String title = promo.getTitle() != null ? promo.getTitle().toUpperCase() : "TẶNG VOUCHER KHUYẾN MÃI";
+                String message = promo.getDescription();
+
+                NotificationItem item = new NotificationItem(
+                        title, message, promo.getCode(), promo.getEndDate(),
+                        daysLeft, promo.getImageUrl(), isExpiringSoon
+                );
+
+                notificationList.add(item);
+
+                // Bắn thông báo đẩy thật ra thanh trạng thái điện thoại nếu voucher sắp hết hạn (<= 3 ngày)
+                if (isExpiringSoon) {
+                    sendSystemPushNotification(promo.getPromotionId(), promo.getCode(), promo.getTitle(), daysLeft);
+                }
+
+            } catch (Exception e) {
+                NotificationItem item = new NotificationItem(
+                        "TẶNG VOUCHER KHUYẾN MÃI", promo.getDescription(),
+                        promo.getCode(), promo.getEndDate(), 10, promo.getImageUrl(), false
+                );
+                notificationList.add(item);
+            }
+        }
+
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
+    }
+
+    /** Bắn thông báo đẩy thật ra thanh trạng thái (Status Bar Push Notification) */
+    private void sendSystemPushNotification(int notificationId, String code, String title, long daysLeft) {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+
+        Intent intent = new Intent(this, NotificationActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                this, notificationId, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("🔥 Mã " + code + " sắp hết hạn!")
+                .setContentText("Chỉ còn " + daysLeft + " ngày nữa! Dùng ngay " + title)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true);
+
+        NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
+        notificationManager.notify(notificationId, builder.build());
     }
 
     private void setupBottomNav() {

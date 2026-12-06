@@ -1,145 +1,101 @@
 package com.example.bookingmovietickets;
 
 import android.content.Context;
-import android.content.Intent;
 import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.bumptech.glide.Glide;
 
 import java.util.List;
 
-public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapter.ViewHolder> {
+public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapter.NotificationViewHolder> {
+
+    public interface OnNotificationClickListener {
+        void onApplyClick(NotificationItem item);
+    }
 
     private final Context context;
-    private final List<Notification> list;
+    private final List<NotificationItem> notificationList;
+    private final OnNotificationClickListener listener;
 
-    public NotificationAdapter(Context context, List<Notification> list) {
+    public NotificationAdapter(Context context, List<NotificationItem> notificationList, OnNotificationClickListener listener) {
         this.context = context;
-        this.list = list;
+        this.notificationList = notificationList;
+        this.listener = listener;
     }
 
     @NonNull
     @Override
-    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+    public NotificationViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(context).inflate(R.layout.item_notification, parent, false);
-        return new ViewHolder(view);
+        return new NotificationViewHolder(view);
     }
 
     @Override
-    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        Notification item = list.get(position);
+    public void onBindViewHolder(@NonNull NotificationViewHolder holder, int position) {
+        NotificationItem item = notificationList.get(position);
 
         holder.tvTitle.setText(item.getTitle());
-        holder.tvSubtitle.setText(item.getSubtitle());
+        holder.tvMessage.setText(item.getMessage());
 
-        if (item.getDetail() != null && !item.getDetail().isEmpty()) {
-            holder.tvDetail.setVisibility(View.VISIBLE);
-            holder.tvDetail.setText(item.getDetail());
-        } else {
-            holder.tvDetail.setVisibility(View.GONE);
-        }
-
-        holder.tvTime.setText(item.getTime());
-
-        // Phân loại hiển thị theo Type
-        if (item.getType() == Notification.TYPE_REMINDER) {
-            holder.imgIcon.setImageResource(R.drawable.ic_notification);
-            holder.imgIcon.setBackgroundResource(R.drawable.bg_icon_circle_pink);
-            holder.imgIcon.setColorFilter(Color.parseColor("#D32F2F"));
-
-            holder.tvTitle.setTextColor(Color.parseColor("#D32F2F"));
+        if (item.isExpiringSoon()) {
+            holder.tvTime.setText("🔥 Còn " + item.getDaysLeft() + " ngày");
             holder.tvTime.setTextColor(Color.parseColor("#D32F2F"));
-
-            holder.btnQr.setVisibility(View.VISIBLE);
-            holder.btnQr.setText(item.getActionText());
-            holder.tvActionLink.setVisibility(View.GONE);
-
-        } else if (item.getType() == Notification.TYPE_SUCCESS) {
-            holder.imgIcon.setImageResource(R.drawable.ic_check);
-
-            // 2. Đổi nền sang xanh nhạt bg_icon_green_light
-            holder.imgIcon.setBackgroundResource(R.drawable.bg_icon_green_light);
-
-            // 3. Đổi màu dấu tick thành xanh lá đậm
-            holder.imgIcon.setColorFilter(Color.parseColor("#2E7D32"));
-
-            holder.tvTitle.setTextColor(Color.parseColor("#1A1A1A"));
-            holder.tvTime.setTextColor(Color.parseColor("#888888"));
-
-            holder.btnQr.setVisibility(View.GONE);
-            holder.tvActionLink.setVisibility(View.VISIBLE);
-            holder.tvActionLink.setText(item.getActionText());
-
-        } else if (item.getType() == Notification.TYPE_VOUCHER) {
-            holder.imgIcon.setImageResource(R.drawable.ic_discount_tag);
-            holder.imgIcon.setBackgroundResource(R.drawable.bg_icon_circle_pink);
-            holder.imgIcon.setColorFilter(Color.parseColor("#E65100"));
-
-            holder.tvTitle.setTextColor(Color.parseColor("#1A1A1A"));
-            holder.tvTime.setTextColor(Color.parseColor("#888888"));
-
-            holder.btnQr.setVisibility(View.GONE);
-            holder.tvActionLink.setVisibility(View.VISIBLE);
-            holder.tvActionLink.setText(item.getActionText());
+        } else {
+            holder.tvTime.setText("Hạn: " + item.getEndDate());
+            holder.tvTime.setTextColor(Color.parseColor("#999999"));
         }
 
-        // Sự kiện click nút QR -> Mở TicketDetailActivity
-        holder.btnQr.setOnClickListener(v -> {
-            Intent intent = new Intent(context, TicketDetailActivity.class);
-            context.startActivity(intent);
-            if (context instanceof AppCompatActivity) {
-                ((AppCompatActivity) context).overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+        // Tải ảnh banner/poster khuyến mãi từ Database MySQL qua Glide
+        if (item.getImageUrl() != null && !item.getImageUrl().isEmpty()) {
+            Glide.with(context)
+                    .load(item.getImageUrl())
+                    .placeholder(R.color.color_poster_placeholder)
+                    .error(R.color.color_poster_placeholder)
+                    .centerCrop()
+                    .into(holder.imgIcon);
+        } else {
+            holder.imgIcon.setImageResource(R.color.color_poster_placeholder);
+        }
+
+        // Bấm chữ "Áp dụng ngay >"
+        holder.tvApplyNowLink.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onApplyClick(item);
             }
         });
 
-        // Sự kiện click "Xem chi tiết hóa đơn" hoặc "Áp dụng ngay"
-        holder.tvActionLink.setOnClickListener(v -> {
-            Intent intent;
-            if (item.getType() == Notification.TYPE_SUCCESS) {
-                intent = new Intent(context, BookingSuccessActivity.class);
-            } else {
-                intent = new Intent(context, CinemaActivity.class);
-                intent.putExtra("EXTRA_VOUCHER_CODE", "CQS30K");
-                intent.putExtra("EXTRA_DISCOUNT_AMOUNT", 30000);
-            }
-            context.startActivity(intent);
-            if (context instanceof AppCompatActivity) {
-                ((AppCompatActivity) context).overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+        // Bấm cả thẻ thông báo
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onApplyClick(item);
             }
         });
-
-        holder.itemView.setOnClickListener(v ->
-                Toast.makeText(context, "Thông báo: " + item.getTitle(), Toast.LENGTH_SHORT).show());
     }
 
     @Override
     public int getItemCount() {
-        return list != null ? list.size() : 0;
+        return notificationList != null ? notificationList.size() : 0;
     }
 
-    public static class ViewHolder extends RecyclerView.ViewHolder {
+    static class NotificationViewHolder extends RecyclerView.ViewHolder {
         ImageView imgIcon;
-        TextView tvTitle, tvSubtitle, tvDetail, tvTime, tvActionLink;
-        Button btnQr;
+        TextView tvTitle, tvTime, tvMessage, tvApplyNowLink;
 
-        public ViewHolder(@NonNull View itemView) {
+        NotificationViewHolder(@NonNull View itemView) {
             super(itemView);
-            imgIcon = itemView.findViewById(R.id.imgNotificationIcon);
-            tvTitle = itemView.findViewById(R.id.tvNotificationTitle);
-            tvSubtitle = itemView.findViewById(R.id.tvNotificationSubtitle);
-            tvDetail = itemView.findViewById(R.id.tvNotificationDetail);
-            tvTime = itemView.findViewById(R.id.tvNotificationTime);
-            tvActionLink = itemView.findViewById(R.id.tvNotificationActionLink);
-            btnQr = itemView.findViewById(R.id.btnNotificationQr);
+            imgIcon = itemView.findViewById(R.id.img_notification_icon);
+            tvTitle = itemView.findViewById(R.id.tv_notification_title);
+            tvTime = itemView.findViewById(R.id.tv_notification_time);
+            tvMessage = itemView.findViewById(R.id.tv_notification_message);
+            tvApplyNowLink = itemView.findViewById(R.id.tv_apply_now_link);
         }
     }
 }

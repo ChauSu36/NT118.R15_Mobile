@@ -16,6 +16,7 @@ public class SharedPrefManager {
     private static final String KEY_DOB = "DOB";
     private static final String KEY_ROLE = "ROLE";
     private static final String KEY_JWT_TOKEN = "JWT_TOKEN";
+    private static final String KEY_PENDING_VOUCHER = "PENDING_VOUCHER_CODE";
 
     private static SharedPrefManager instance;
     private final SharedPreferences sharedPreferences;
@@ -101,6 +102,18 @@ public class SharedPrefManager {
 
     public String getJwtToken() {
         return sharedPreferences.getString(KEY_JWT_TOKEN, null);
+    }
+
+    public void setPendingVoucherCode(String code) {
+        sharedPreferences.edit().putString(KEY_PENDING_VOUCHER, code).apply();
+    }
+
+    public String getPendingVoucherCode() {
+        return sharedPreferences.getString(KEY_PENDING_VOUCHER, "");
+    }
+
+    public void clearPendingVoucherCode() {
+        sharedPreferences.edit().remove(KEY_PENDING_VOUCHER).apply();
     }
 
     public void saveUserSession(int userId, String fullName, String email, String phone, String role, String token, String avatarUrl) {
