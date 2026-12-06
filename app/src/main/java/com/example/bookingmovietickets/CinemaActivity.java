@@ -10,6 +10,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.ProgressBar;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -23,6 +24,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.gms.location.FusedLocationProviderClient;
+import com.google.android.gms.location.LocationCallback;
+import com.google.android.gms.location.LocationRequest;
+import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 
@@ -46,9 +50,11 @@ public class CinemaActivity extends AppCompatActivity {
     private static final int LOCATION_PERMISSION_REQUEST_CODE = 1001;
 
     private FusedLocationProviderClient fusedLocationClient;
+    private LocationCallback locationCallback;
 
     private RecyclerView rvCinemas;
     private EditText edtSearchCinema;
+    private ProgressBar progressBar;
     private CinemaAdapter adapter;
 
     private final List<Cinema> cinemaList = new ArrayList<>();
@@ -82,7 +88,15 @@ public class CinemaActivity extends AppCompatActivity {
         setupSearchLogic();
         setupBottomNav();
 
-        // 1. Kiểm tra xin quyền GPS & Lấy vị trí tại Việt Nam
+        // 1. Hiển thị ProgressBar Loading trên Foreground
+        if (progressBar != null) {
+            progressBar.setVisibility(View.VISIBLE);
+        }
+        if (rvCinemas != null) {
+            rvCinemas.setVisibility(View.GONE);
+        }
+
+        // 2. Chạy ngầm định vị GPS (Background Task) & Lấy dữ liệu API
         checkLocationPermissionsAndFetchData();
     }
 
@@ -92,11 +106,21 @@ public class CinemaActivity extends AppCompatActivity {
         if (adapter != null) {
             adapter.clearAllSelections();
         }
+        startLocationUpdates();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (fusedLocationClient != null && locationCallback != null) {
+            fusedLocationClient.removeLocationUpdates(locationCallback);
+        }
     }
 
     private void bindViews() {
         rvCinemas = findViewById(R.id.rvCinemas);
         edtSearchCinema = findViewById(R.id.edtSearchCinema);
+        progressBar = findViewById(R.id.progressBar);
 
         if (rvCinemas != null) {
             rvCinemas.setLayoutManager(new LinearLayoutManager(this));
@@ -125,6 +149,7 @@ public class CinemaActivity extends AppCompatActivity {
                     LOCATION_PERMISSION_REQUEST_CODE);
         } else {
             fetchUserLocationHighAccuracy();
+            startLocationUpdates();
         }
     }
 
@@ -133,6 +158,7 @@ public class CinemaActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
             fetchUserLocationHighAccuracy();
+            startLocationUpdates();
         }
     }
 
@@ -164,6 +190,39 @@ public class CinemaActivity extends AppCompatActivity {
         }
     }
 
+    /** Lắng nghe cập nhật GPS liên tục khi di chuyển thực tế ngoài đời */
+    private void startLocationUpdates() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+
+            LocationRequest locationRequest = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4000)
+                    .setMinUpdateIntervalMillis(2000)
+                    .build();
+
+            locationCallback = new LocationCallback() {
+                @Override
+                public void onLocationResult(@NonNull LocationResult locationResult) {
+                    for (Location location : locationResult.getLocations()) {
+                        if (location != null) {
+                            if (isLocationInVietnam(location.getLatitude(), location.getLongitude())) {
+                                userLat = location.getLatitude();
+                                userLng = location.getLongitude();
+                            }
+                            if (!cinemaList.isEmpty()) {
+                                calculateDistancesAndSort(cinemaList);
+                                if (adapter != null) {
+                                    adapter.notifyDataSetChanged();
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            fusedLocationClient.requestLocationUpdates(locationRequest, locationCallback, getMainLooper());
+        }
+    }
+
     /** Kiểm tra xem tọa độ có nằm trong lãnh thổ Việt Nam hay không */
     private boolean isLocationInVietnam(double lat, double lng) {
         return (lat >= 8.0 && lat <= 24.0 && lng >= 102.0 && lng <= 110.0);
@@ -191,6 +250,13 @@ public class CinemaActivity extends AppCompatActivity {
         ApiClient.getApiService().getAllCinemas().enqueue(new Callback<CinemaResponse>() {
             @Override
             public void onResponse(Call<CinemaResponse> call, Response<CinemaResponse> response) {
+                if (progressBar != null) {
+                    progressBar.setVisibility(View.GONE);
+                }
+                if (rvCinemas != null) {
+                    rvCinemas.setVisibility(View.VISIBLE);
+                }
+
                 if (response.isSuccessful() && response.body() != null) {
                     List<Cinema> list = response.body().getDuLieu();
                     if (list != null && !list.isEmpty()) {
@@ -216,6 +282,12 @@ public class CinemaActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(Call<CinemaResponse> call, Throwable t) {
+                if (progressBar != null) {
+                    progressBar.setVisibility(View.GONE);
+                }
+                if (rvCinemas != null) {
+                    rvCinemas.setVisibility(View.VISIBLE);
+                }
                 Toast.makeText(CinemaActivity.this, "Lỗi kết nối máy chủ rạp: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
@@ -230,7 +302,7 @@ public class CinemaActivity extends AppCompatActivity {
                 float distKm = results[0] / 1000f;
                 c.setRawDistanceKm(distKm);
                 c.setDistance(String.format(Locale.getDefault(), "%.1f km", distKm));
-                c.setNear(distKm < 3.0f);
+                c.setNear(false);
             } else {
                 c.setRawDistanceKm(1.2f);
                 c.setDistance("1.2 km");
@@ -239,6 +311,11 @@ public class CinemaActivity extends AppCompatActivity {
 
         // Sắp xếp danh sách rạp theo khoảng cách tăng dần thực tế (VD: 1.1 km -> 3.5 km -> 5.6 km -> 6.0 km)
         Collections.sort(list, (c1, c2) -> Float.compare(c1.getRawDistanceKm(), c2.getRawDistanceKm()));
+
+        // Gán duy nhất rạp đứng đầu tiên (gần nhất) làm "GẦN BẠN NHẤT"
+        if (!list.isEmpty()) {
+            list.get(0).setNear(true);
+        }
     }
 
     /** Mở Google Maps Intent bật chế độ dẫn đường giọng nói từng ngã rẽ */

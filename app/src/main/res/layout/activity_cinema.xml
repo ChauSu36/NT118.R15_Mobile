@@ -63,6 +63,18 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/searchContainer" />
 
+    <!-- 4. PROGRESS BAR LOADING TRONG LÚC TẢI GPS & API -->
+    <ProgressBar
+        android:id="@+id/progressBar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        android:indeterminateTint="@color/color_primary"
+        app:layout_constraintBottom_toTopOf="@id/bottom_nav"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/searchContainer" />
+
     <!-- ===== THANH ĐIỀU HƯỚNG DƯỚI (100% GIỐNG HỆT HỒ SƠ) ===== -->
     <LinearLayout
         android:id="@+id/bottom_nav"

@@ -84,6 +84,7 @@ public class HomeActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         setupHeader();
+        fetchMoviesFromDatabase();
     }
 
     private void bindViews() {
@@ -140,6 +141,7 @@ public class HomeActivity extends AppCompatActivity {
                     List<Movie> searchResult = response.body().getDuLieu();
                     if (searchResult != null) {
                         movieAdapter.updateData(searchResult);
+                        fetchRealScoresFromApiForMovies(searchResult);
                     }
                 }
             }
@@ -182,7 +184,6 @@ public class HomeActivity extends AppCompatActivity {
                 Integer year = null;
                 String status = null;
 
-                // 1. Đọc thể loại
                 if (cgGenre != null) {
                     int genreId = cgGenre.getCheckedChipId();
                     if (genreId == R.id.chip_genre_action) genre = "Hành Động";
@@ -193,7 +194,6 @@ public class HomeActivity extends AppCompatActivity {
                     else if (genreId == R.id.chip_genre_drama) genre = "Tâm lý";
                 }
 
-                // 2. Đọc năm phát hành
                 if (cgYear != null) {
                     int yearId = cgYear.getCheckedChipId();
                     if (yearId == R.id.chip_year_2026) year = 2026;
@@ -201,7 +201,6 @@ public class HomeActivity extends AppCompatActivity {
                     else if (yearId == R.id.chip_year_2024) year = 2024;
                 }
 
-                // 3. Đọc trạng thái
                 if (cgStatus != null) {
                     int statusId = cgStatus.getCheckedChipId();
                     if (statusId == R.id.chip_status_now) status = "now_showing";
@@ -224,6 +223,7 @@ public class HomeActivity extends AppCompatActivity {
                     List<Movie> filteredList = response.body().getDuLieu();
                     if (filteredList != null && !filteredList.isEmpty()) {
                         movieAdapter.updateData(filteredList);
+                        fetchRealScoresFromApiForMovies(filteredList);
                     } else {
                         Toast.makeText(HomeActivity.this, "Không tìm thấy phim phù hợp!", Toast.LENGTH_SHORT).show();
                     }
@@ -262,6 +262,9 @@ public class HomeActivity extends AppCompatActivity {
                         if (isCurrentNowShowingTab) {
                             switchTab(true);
                         }
+
+                        // Gọi ngầm nạp số điểm thật từ Database cho tất cả các phim
+                        fetchRealScoresFromApiForMovies(nowShowingList);
                     }
                 }
             }
@@ -288,6 +291,8 @@ public class HomeActivity extends AppCompatActivity {
                         if (!isCurrentNowShowingTab && movieAdapter != null) {
                             movieAdapter.updateData(comingSoonList);
                         }
+                        // Gọi ngầm nạp số điểm thật từ Database cho các phim sắp chiếu
+                        fetchRealScoresFromApiForMovies(comingSoonList);
                     }
                 }
             }
@@ -297,6 +302,32 @@ public class HomeActivity extends AppCompatActivity {
                 Toast.makeText(HomeActivity.this, "Lỗi tải phim sắp chiếu: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    /** Gọi API Chi tiết ngầm cho từng phim để nạp điểm số đánh giá thực tế từ Database MySQL */
+    private void fetchRealScoresFromApiForMovies(List<Movie> movies) {
+        if (movies == null || movies.isEmpty()) return;
+
+        for (Movie movie : movies) {
+            ApiClient.getApiService().getMovieDetail(movie.getMovieId()).enqueue(new Callback<MovieDetailResponse>() {
+                @Override
+                public void onResponse(Call<MovieDetailResponse> call, Response<MovieDetailResponse> response) {
+                    if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                        Movie detail = response.body().getDuLieu();
+                        movie.setAvgRating(detail.getAvgRating());
+
+                        if (movieAdapter != null) {
+                            movieAdapter.notifyDataSetChanged();
+                        }
+                    }
+                }
+
+                @Override
+                public void onFailure(Call<MovieDetailResponse> call, Throwable t) {
+                    // Ignore
+                }
+            });
+        }
     }
 
     private void setupHeader() {

@@ -676,9 +676,9 @@ public class SelectSeatActivity extends AppCompatActivity {
         }
         if (btnCombo != null) {
             if (comboTotal > 0) {
-                btnCombo.setText("🍿 COMBO (+" + (comboTotal / 1000) + "k)");
+                btnCombo.setText("COMBO (+" + (comboTotal / 1000) + "k)");
             } else {
-                btnCombo.setText("🍿 CHỌN COMBO BẮP NƯỚC");
+                btnCombo.setText("CHỌN COMBO");
             }
         }
 

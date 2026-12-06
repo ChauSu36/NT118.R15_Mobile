@@ -53,7 +53,7 @@ public class MovieDetailActivity extends AppCompatActivity {
 
     private FrameLayout layoutTrailerContainer, layoutFullscreenContainer;
     private View layoutPlayOverlay, scrollViewContent;
-    private ImageView btnBack, btnFavorite, imgTrailerThumbnail, imgMoviePoster;
+    private ImageView btnBack, imgTrailerThumbnail, imgMoviePoster;
     private LinearLayout btnPlayTrailer;
     private PlayerView playerView;
     private ExoPlayer exoPlayer;
@@ -137,7 +137,6 @@ public class MovieDetailActivity extends AppCompatActivity {
         scrollViewContent = findViewById(R.id.scroll_view_content);
 
         btnBack = findViewById(R.id.btn_back);
-        btnFavorite = findViewById(R.id.btn_favorite);
         imgTrailerThumbnail = findViewById(R.id.img_trailer_thumbnail);
         btnPlayTrailer = findViewById(R.id.btn_play_trailer);
         playerView = findViewById(R.id.player_view);
@@ -299,11 +298,6 @@ public class MovieDetailActivity extends AppCompatActivity {
 
         if (btnPlayTrailer != null) {
             btnPlayTrailer.setOnClickListener(v -> playTrailer());
-        }
-
-        if (btnFavorite != null) {
-            btnFavorite.setOnClickListener(v ->
-                    Toast.makeText(this, "Đã thêm vào danh sách yêu thích", Toast.LENGTH_SHORT).show());
         }
 
         if (btnWriteReview != null) {

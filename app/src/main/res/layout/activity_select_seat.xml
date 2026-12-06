@@ -336,7 +336,7 @@
             android:layout_weight="1"
             android:layout_marginEnd="8dp"
             android:background="@drawable/bg_button_outline_red"
-            android:text="🍿 COMBO (+89k)"
+            android:text="CHỌN COMBO"
             android:textColor="#D32F2F"
             android:textSize="13sp"
             android:textStyle="bold" />

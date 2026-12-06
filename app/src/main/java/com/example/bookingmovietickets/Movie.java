@@ -110,6 +110,10 @@ public class Movie {
         return avgRating;
     }
 
+    public void setAvgRating(double avgRating) {
+        this.avgRating = avgRating;
+    }
+
     public int getTotalReviews() {
         return totalReviews;
     }
@@ -122,6 +126,6 @@ public class Movie {
         if (avgRating > 0) {
             return String.format(java.util.Locale.getDefault(), "%.1f", avgRating);
         }
-        return "4.8";
+        return "0.0";
     }
 }
