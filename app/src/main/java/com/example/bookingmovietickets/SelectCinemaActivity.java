@@ -3,7 +3,9 @@ package com.example.bookingmovietickets;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.location.Location;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -15,6 +17,7 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.AppCompatButton;
 import androidx.core.app.ActivityCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -45,8 +48,8 @@ import retrofit2.Response;
 public class SelectCinemaActivity extends AppCompatActivity {
 
     private ImageView btnBack;
-    private View btnContinue;
-    private TextView tvMovieSubtitle, tvSelectedInfo;
+    private AppCompatButton btnContinue;
+    private TextView tvHeaderTitle, tvMovieSubtitle, tvSelectedLabel, tvSelectedInfo;
     private RecyclerView rvShowtimeGroups, rvDates;
     private EditText etSearchCinema;
 
@@ -56,6 +59,7 @@ public class SelectCinemaActivity extends AppCompatActivity {
 
     private final List<ShowtimeGroup> allFetchedGroups = new ArrayList<>();
     private final Map<Integer, Cinema> cinemaMap = new HashMap<>();
+    private Cinema selectedCinemaObject = null;
 
     private DateChipAdapter dateChipAdapter;
     private final List<String> dateList = new ArrayList<>(); // "YYYY-MM-DD"
@@ -79,6 +83,7 @@ public class SelectCinemaActivity extends AppCompatActivity {
     private String selectedRoomName = "";
     private double selectedPrice = 50000;
     private String selectedDate = "";
+    private boolean isComingSoon = false;
 
     private ShowtimeSlotAdapter lastSelectedSlotAdapter = null;
 
@@ -183,13 +188,18 @@ public class SelectCinemaActivity extends AppCompatActivity {
             if (intent.hasExtra("EXTRA_SHOWTIME")) {
                 filterTimeHour = intent.getStringExtra("EXTRA_SHOWTIME");
             }
+            if (intent.hasExtra("EXTRA_IS_COMING_SOON")) {
+                isComingSoon = intent.getBooleanExtra("EXTRA_IS_COMING_SOON", false);
+            }
         }
     }
 
     private void bindViews() {
         btnBack = findViewById(R.id.btn_back);
         btnContinue = findViewById(R.id.btn_continue_seat);
+        tvHeaderTitle = findViewById(R.id.tv_cinema_header_title);
         tvMovieSubtitle = findViewById(R.id.tv_cinema_header_subtitle);
+        tvSelectedLabel = findViewById(R.id.tv_selected_label);
         tvSelectedInfo = findViewById(R.id.tv_selected_info);
         rvShowtimeGroups = findViewById(R.id.rv_showtime_groups);
         rvDates = findViewById(R.id.rv_dates);
@@ -206,6 +216,11 @@ public class SelectCinemaActivity extends AppCompatActivity {
                 selectedShowtimeId = slot.getShowtimeId();
                 selectedShowtime = slot.getFormattedTime();
                 selectedCinemaName = group.getCinemaName() != null ? group.getCinemaName() : selectedCinemaName;
+
+                if (group.getCinemaId() != null && cinemaMap.containsKey(group.getCinemaId())) {
+                    selectedCinemaObject = cinemaMap.get(group.getCinemaId());
+                }
+
                 if (group.getMovieTitle() != null) {
                     movieTitle = group.getMovieTitle();
                 }
@@ -241,6 +256,22 @@ public class SelectCinemaActivity extends AppCompatActivity {
                 tvMovieSubtitle.setText(movieTitle);
             }
         }
+
+        // Nếu là Phim Sắp Chiếu: Tùy biến giao diện theo đúng yêu cầu
+        if (isComingSoon) {
+            if (tvHeaderTitle != null) {
+                tvHeaderTitle.setText("XEM RẠP & SUẤT CHIẾU");
+            }
+            if (tvSelectedLabel != null) {
+                tvSelectedLabel.setText("Rạp và giờ đang chọn:");
+            }
+            if (btnContinue != null) {
+                btnContinue.setText("BẮT ĐẦU ĐI");
+                btnContinue.setBackgroundResource(R.drawable.bg_button_outline_red);
+                btnContinue.setTextColor(Color.parseColor("#D32F2F"));
+            }
+        }
+
         updateSelectedInfoUI();
     }
 
@@ -499,21 +530,58 @@ public class SelectCinemaActivity extends AppCompatActivity {
 
         if (btnContinue != null) {
             btnContinue.setOnClickListener(v -> {
-                if (selectedShowtimeId == -1) {
-                    Toast.makeText(this, "Vui lòng chọn suất chiếu!", Toast.LENGTH_SHORT).show();
-                    return;
-                }
+                if (isComingSoon) {
+                    // Dành cho Phim Sắp Chiếu: Tái sử dụng 100% hàm Dẫn đường Google Maps từ CinemaActivity
+                    if (selectedCinemaObject != null && selectedCinemaObject.getLatitude() != 0) {
+                        launchGoogleMapsNavigation(selectedCinemaObject);
+                    } else if (!groupList.isEmpty()) {
+                        Integer cId = groupList.get(0).getCinemaId();
+                        if (cId != null && cinemaMap.containsKey(cId)) {
+                            launchGoogleMapsNavigation(cinemaMap.get(cId));
+                        } else {
+                            Toast.makeText(this, "Không tìm thấy thông tin rạp!", Toast.LENGTH_SHORT).show();
+                        }
+                    } else {
+                        Toast.makeText(this, "Vui lòng chọn rạp trước khi bắt đầu đi!", Toast.LENGTH_SHORT).show();
+                    }
+                } else {
+                    // Dành cho Phim Đang Chiếu: Chuyển sang chọn ghế
+                    if (selectedShowtimeId == -1) {
+                        Toast.makeText(this, "Vui lòng chọn suất chiếu!", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
 
-                Intent intent = new Intent(SelectCinemaActivity.this, SelectSeatActivity.class);
-                intent.putExtra("EXTRA_SHOWTIME_ID", selectedShowtimeId);
-                intent.putExtra("EXTRA_MOVIE_TITLE", movieTitle);
-                intent.putExtra("EXTRA_SHOWTIME", selectedShowtime);
-                intent.putExtra("EXTRA_CINEMA_NAME", selectedCinemaName);
-                intent.putExtra("EXTRA_ROOM_NAME", selectedRoomName);
-                intent.putExtra("EXTRA_PRICE", selectedPrice);
-                startActivity(intent);
-                overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+                    Intent intent = new Intent(SelectCinemaActivity.this, SelectSeatActivity.class);
+                    intent.putExtra("EXTRA_SHOWTIME_ID", selectedShowtimeId);
+                    intent.putExtra("EXTRA_MOVIE_TITLE", movieTitle);
+                    intent.putExtra("EXTRA_SHOWTIME", selectedShowtime);
+                    intent.putExtra("EXTRA_CINEMA_NAME", selectedCinemaName);
+                    intent.putExtra("EXTRA_ROOM_NAME", selectedRoomName);
+                    intent.putExtra("EXTRA_PRICE", selectedPrice);
+                    startActivity(intent);
+                    overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+                }
             });
+        }
+    }
+
+    /** Tái sử dụng 100% hàm Dẫn đường Google Maps từ màn hình Rạp Chiếu (`CinemaActivity`) */
+    private void launchGoogleMapsNavigation(Cinema cinema) {
+        if (cinema == null || cinema.getLatitude() == 0 || cinema.getLongitude() == 0) {
+            Toast.makeText(this, "Không có tọa độ rạp để dẫn đường", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Uri navUri = Uri.parse("google.navigation:q=" + cinema.getLatitude() + "," + cinema.getLongitude() + "&mode=d");
+        Intent mapIntent = new Intent(Intent.ACTION_VIEW, navUri);
+        mapIntent.setPackage("com.google.android.apps.maps");
+
+        if (mapIntent.resolveActivity(getPackageManager()) != null) {
+            startActivity(mapIntent);
+        } else {
+            Uri webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + cinema.getLatitude() + "," + cinema.getLongitude());
+            Intent webIntent = new Intent(Intent.ACTION_VIEW, webUri);
+            startActivity(webIntent);
         }
     }
 }

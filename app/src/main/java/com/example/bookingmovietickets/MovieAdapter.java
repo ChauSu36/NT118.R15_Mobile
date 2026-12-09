@@ -74,7 +74,14 @@ public class MovieAdapter extends RecyclerView.Adapter<MovieAdapter.MovieViewHol
 
         holder.tvTitle.setText(movie.getTitle());
         holder.tvSubtitle.setText(movie.getGenreAndDuration());
-        holder.tvRating.setText("★ " + movie.getRating());
+
+        // Nếu là phim Sắp Chiếu (coming_soon) -> Ẩn nhãn ngôi sao điểm số trên góc poster
+        if ("coming_soon".equalsIgnoreCase(movie.getStatus())) {
+            holder.tvRating.setVisibility(View.GONE);
+        } else {
+            holder.tvRating.setVisibility(View.VISIBLE);
+            holder.tvRating.setText("★ " + movie.getRating());
+        }
 
         if (movie.getAgeRating() != null && !movie.getAgeRating().isEmpty()) {
             holder.tvAge.setText(movie.getAgeRating());

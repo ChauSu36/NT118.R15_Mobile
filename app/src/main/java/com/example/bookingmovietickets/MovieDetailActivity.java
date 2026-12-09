@@ -52,7 +52,7 @@ public class MovieDetailActivity extends AppCompatActivity {
     private static final String TAG = "TRAILER_URL";
 
     private FrameLayout layoutTrailerContainer, layoutFullscreenContainer;
-    private View layoutPlayOverlay, scrollViewContent;
+    private View layoutPlayOverlay, scrollViewContent, layoutAudienceReviews;
     private ImageView btnBack, imgTrailerThumbnail, imgMoviePoster;
     private LinearLayout btnPlayTrailer;
     private PlayerView playerView;
@@ -135,6 +135,7 @@ public class MovieDetailActivity extends AppCompatActivity {
         layoutFullscreenContainer = findViewById(R.id.layout_fullscreen_container);
         layoutPlayOverlay = findViewById(R.id.layout_play_overlay);
         scrollViewContent = findViewById(R.id.scroll_view_content);
+        layoutAudienceReviews = findViewById(R.id.layout_audience_reviews);
 
         btnBack = findViewById(R.id.btn_back);
         imgTrailerThumbnail = findViewById(R.id.img_trailer_thumbnail);
@@ -227,9 +228,6 @@ public class MovieDetailActivity extends AppCompatActivity {
                         if (tvScoreAvg != null) {
                             tvScoreAvg.setText(String.format(Locale.getDefault(), "★ %.1f", avg));
                         }
-                        if (tvMovieRating != null) {
-                            tvMovieRating.setText(String.format(Locale.getDefault(), "Đánh giá: ★ %.1f/10 (%d lượt đánh giá)", avg, totalReviews));
-                        }
                         if (tvTotalReviewsCount != null) {
                             tvTotalReviewsCount.setText(String.format(Locale.getDefault(), "Dựa trên %d lượt đánh giá tại CQS Cinema", totalReviews));
                         }
@@ -248,6 +246,30 @@ public class MovieDetailActivity extends AppCompatActivity {
                                     .load(currentMovie.getPosterUrl())
                                     .centerCrop()
                                     .into(imgTrailerThumbnail);
+                        }
+
+                        boolean isComingSoon = "coming_soon".equalsIgnoreCase(currentMovie.getStatus());
+
+                        // 1. Phim Sắp Chiếu (coming_soon) -> Ẩn 100% khối Đánh Giá Từ Khán Giả
+                        if (layoutAudienceReviews != null) {
+                            layoutAudienceReviews.setVisibility(isComingSoon ? View.GONE : View.VISIBLE);
+                        }
+
+                        // 2. Cập nhật dòng chữ Đánh giá trên Thẻ Poster
+                        if (isComingSoon) {
+                            if (tvMovieRating != null) {
+                                tvMovieRating.setText("Đánh giá: ★ Chưa khởi chiếu");
+                            }
+                        } else {
+                            if (tvMovieRating != null) {
+                                tvMovieRating.setText(String.format(Locale.getDefault(), "Đánh giá: ★ %.1f/10 (%d lượt đánh giá)", avg, totalReviews));
+                            }
+                        }
+
+                        // 3. Phim Sắp Chiếu (coming_soon) -> Đổi nút dưới cùng thành "XEM SUẤT CHIẾU DỰ KIẾN"
+                        View btnBook = findViewById(R.id.btn_book_ticket);
+                        if (btnBook instanceof TextView) {
+                            ((TextView) btnBook).setText(isComingSoon ? "XEM SUẤT CHIẾU DỰ KIẾN" : "ĐẶT VÉ NGAY");
                         }
                     }
                 }
@@ -308,9 +330,12 @@ public class MovieDetailActivity extends AppCompatActivity {
         if (btnBook != null) {
             btnBook.setOnClickListener(v -> {
                 Intent intent = new Intent(MovieDetailActivity.this, SelectCinemaActivity.class);
+                intent.putExtra("EXTRA_MOVIE_ID", currentMovieId);
                 if (tvMovieTitle != null) {
                     intent.putExtra("EXTRA_MOVIE_TITLE", tvMovieTitle.getText().toString());
                 }
+                boolean isComingSoon = currentMovie != null && "coming_soon".equalsIgnoreCase(currentMovie.getStatus());
+                intent.putExtra("EXTRA_IS_COMING_SOON", isComingSoon);
                 startActivity(intent);
                 overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
             });

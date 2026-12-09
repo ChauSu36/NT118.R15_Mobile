@@ -39,6 +39,7 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/tv_cinema_header_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="CHỌN RẠP &amp; SUẤT CHIẾU"
@@ -122,7 +123,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/rv_dates" />
 
-    <!-- ===== 5. FOOTER (Nút TIẾP TỤC CHỌN GHẾ) ===== -->
+    <!-- ===== 5. FOOTER (Nút TIẾP TỤC CHỌN GHẾ / BẮT ĐẦU ĐI) ===== -->
     <LinearLayout
         android:id="@+id/layout_bottom"
         android:layout_width="match_parent"
@@ -141,6 +142,7 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/tv_selected_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Rạp &amp; Suất chiếu đang chọn:"

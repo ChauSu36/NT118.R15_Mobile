@@ -283,6 +283,7 @@
 
             <!-- 5. ĐÁNH GIÁ TỪ KHÁN GIẢ -->
             <LinearLayout
+                android:id="@+id/layout_audience_reviews"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginVertical="12dp"

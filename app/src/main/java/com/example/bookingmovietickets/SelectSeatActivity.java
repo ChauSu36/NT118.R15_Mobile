@@ -4,9 +4,10 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -15,8 +16,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.AppCompatButton;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -28,9 +29,12 @@ import com.google.gson.Gson;
 
 import java.text.DecimalFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import okhttp3.ResponseBody;
 import retrofit2.Call;
@@ -41,7 +45,7 @@ public class SelectSeatActivity extends AppCompatActivity {
 
     private ImageView btnBack;
     private RelativeLayout layoutVoucherBar;
-    private Button btnCombo, btnBookNow;
+    private AppCompatButton btnCombo, btnBookNow;
     private TextView tvMovieTitle, tvHeaderSub, tvCinemaInfo;
     private TextView tvTicketLabel, tvTicketPrice;
     private TextView tvComboPrice, tvDiscountPrice, tvTotalPrice;
@@ -55,8 +59,9 @@ public class SelectSeatActivity extends AppCompatActivity {
     private String selectedShowtime = "18:30";
     private String selectedRoomName = "Phòng 01";
 
-    // Quản lý danh sách ghế đã chọn
+    // Quản lý danh sách ghế đã chọn và danh sách toàn bộ ghế trong phòng
     private final List<SelectedSeatInfo> selectedSeats = new ArrayList<>();
+    private final List<SeatItem> allRoomSeats = new ArrayList<>();
 
     // Danh sách Bắp Nước & Khuyến Mãi từ Backend
     private final List<Snack> snackList = new ArrayList<>();
@@ -156,65 +161,40 @@ public class SelectSeatActivity extends AppCompatActivity {
                 currentShowtimeId = intent.getIntExtra("EXTRA_SHOWTIME_ID", -1);
             }
             String title = intent.getStringExtra("EXTRA_MOVIE_TITLE");
-            if (title != null && !title.isEmpty()) {
-                movieTitle = title;
-            }
+            if (title != null) movieTitle = title;
+
             String cinemaName = intent.getStringExtra("EXTRA_CINEMA_NAME");
-            if (cinemaName != null && !cinemaName.isEmpty()) {
-                selectedCinemaName = cinemaName;
-            }
-            String showtime = intent.getStringExtra("EXTRA_SHOWTIME");
-            if (showtime != null && !showtime.isEmpty()) {
-                selectedShowtime = showtime;
-            }
+            if (cinemaName != null) selectedCinemaName = cinemaName;
+
             String roomName = intent.getStringExtra("EXTRA_ROOM_NAME");
-            if (roomName != null && !roomName.isEmpty()) {
-                selectedRoomName = roomName;
-            }
+            if (roomName != null) selectedRoomName = roomName;
+
+            String showtime = intent.getStringExtra("EXTRA_SHOWTIME");
+            if (showtime != null) selectedShowtime = showtime;
+
             if (intent.hasExtra("EXTRA_PRICE")) {
-                double priceDouble = intent.getDoubleExtra("EXTRA_PRICE", 50000);
-                basePrice = (int) priceDouble;
+                basePrice = (int) intent.getDoubleExtra("EXTRA_PRICE", 50000);
             }
         }
     }
 
     private void displayIntentData() {
-        if (tvMovieTitle != null) {
-            tvMovieTitle.setText(movieTitle);
-        }
-        String subText = selectedCinemaName + " • " + selectedShowtime + " • " + selectedRoomName;
+        if (tvMovieTitle != null) tvMovieTitle.setText(movieTitle);
         if (tvHeaderSub != null) {
-            tvHeaderSub.setText(subText);
+            tvHeaderSub.setText(selectedCinemaName + " • " + selectedShowtime + " • " + selectedRoomName);
         }
         if (tvCinemaInfo != null) {
-            tvCinemaInfo.setText(selectedCinemaName + " - " + selectedRoomName + " - " + selectedShowtime);
+            tvCinemaInfo.setText(selectedCinemaName + " • " + selectedRoomName + " • " + selectedShowtime);
         }
     }
 
-    /** Gọi API `GET /api/showtimes/:showtimeId/seats` lấy sơ đồ ghế thật từ Database MySQL */
+    /** Gọi API `GET /api/showtimes/:showtimeId/seats` lấy sơ đồ ghế từ MySQL */
     private void loadSeatsFromApi(int showtimeId) {
         ApiClient.getApiService().getSeatsByShowtime(showtimeId).enqueue(new Callback<SeatMapResponse>() {
             @Override
             public void onResponse(Call<SeatMapResponse> call, Response<SeatMapResponse> response) {
                 if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
-                    SeatMapData data = response.body().getDuLieu();
-                    if (data.getShowtime() != null) {
-                        if (data.getShowtime().getBasePrice() > 0) {
-                            basePrice = (int) data.getShowtime().getBasePrice();
-                        }
-                        if (data.getShowtime().getCinemaName() != null) {
-                            selectedCinemaName = data.getShowtime().getCinemaName();
-                        }
-                        if (data.getShowtime().getRoomName() != null) {
-                            selectedRoomName = data.getShowtime().getRoomName();
-                        }
-                        if (data.getShowtime().getFormattedTime() != null) {
-                            selectedShowtime = data.getShowtime().getFormattedTime();
-                        }
-                        displayIntentData();
-                    }
-
-                    List<SeatItem> seats = data.getSeats();
+                    List<SeatItem> seats = response.body().getDuLieu().getSeats();
                     if (seats != null && !seats.isEmpty()) {
                         renderDynamicSeatMatrix(seats);
                     } else {
@@ -238,6 +218,11 @@ public class SelectSeatActivity extends AppCompatActivity {
         layoutSeatMatrix.removeAllViews();
         selectedSeats.clear();
 
+        allRoomSeats.clear();
+        if (seats != null) {
+            allRoomSeats.addAll(seats);
+        }
+
         Map<String, List<SeatItem>> seatMapByRow = new LinkedHashMap<>();
         int maxCols = 0;
 
@@ -259,14 +244,13 @@ public class SelectSeatActivity extends AppCompatActivity {
         int density = (int) getResources().getDisplayMetrics().density;
         int screenWidthPx = getResources().getDisplayMetrics().widthPixels;
         int headerWidthPx = 28 * density;
-        int availableWidthPx = screenWidthPx - (68 * density); // Trừ lề ngoài + độ rộng tiêu đề A, B, C...
+        int availableWidthPx = screenWidthPx - (68 * density);
 
         int seatWidth;
         int seatHeight = 32 * density;
         int seatMargin;
         float textSize;
 
-        // Nếu phòng có trên 8 cột (VD: 10 cột) -> Tự động co nhỏ ô ghế để vừa khít 100% màn hình
         if (maxCols > 8) {
             seatMargin = 2 * density;
             int calculatedWidth = (availableWidthPx - (maxCols * seatMargin)) / maxCols;
@@ -292,7 +276,6 @@ public class SelectSeatActivity extends AppCompatActivity {
             rowParams.bottomMargin = 8 * density;
             rowLayout.setLayoutParams(rowParams);
 
-            // TextView Tên Hàng (A, B, C...) - Rộng 28dp để không bao giờ bị che
             TextView tvRowHeader = new TextView(this);
             tvRowHeader.setText(rowLetter);
             tvRowHeader.setTextColor(Color.BLACK);
@@ -320,7 +303,6 @@ public class SelectSeatActivity extends AppCompatActivity {
 
                 int seatPrice = isSweetbox ? basePrice + 15000 : (isVip ? basePrice + 10000 : basePrice);
 
-                // Hiển thị mã ghế (Gắn Trái Tim Hồng 💖 cho Ghế Đôi Sweetbox)
                 String displayText = isSweetbox ? "💖" + seat.getSeatName() : seat.getSeatName();
                 tvSeat.setText(displayText);
 
@@ -331,21 +313,18 @@ public class SelectSeatActivity extends AppCompatActivity {
                     tvSeat.setBackground(bgSold);
                     tvSeat.setTextColor(Color.parseColor("#999999"));
                 } else if (isSweetbox) {
-                    // Ghế Đôi Sweetbox: Nền màu Đỏ tươi (#D32F2F)
                     GradientDrawable bgSweetbox = new GradientDrawable();
                     bgSweetbox.setColor(Color.parseColor("#D32F2F"));
                     bgSweetbox.setCornerRadius(6 * density);
                     tvSeat.setBackground(bgSweetbox);
                     tvSeat.setTextColor(Color.WHITE);
                 } else if (isVip) {
-                    // Ghế VIP: Nền màu Cam (#FF9800)
                     GradientDrawable bgVip = new GradientDrawable();
                     bgVip.setColor(Color.parseColor("#FF9800"));
                     bgVip.setCornerRadius(6 * density);
                     tvSeat.setBackground(bgVip);
                     tvSeat.setTextColor(Color.WHITE);
                 } else {
-                    // Ghế Thường: Nền màu Trắng viền xám
                     GradientDrawable bgNormal = new GradientDrawable();
                     bgNormal.setColor(Color.WHITE);
                     bgNormal.setCornerRadius(6 * density);
@@ -437,6 +416,13 @@ public class SelectSeatActivity extends AppCompatActivity {
                     return;
                 }
 
+                // Kiểm tra 3 quy tắc chống ghế lẻ (Anti-Orphan Single-Seat Rules)
+                String orphanError = validateSingleOrphanSeats();
+                if (orphanError != null) {
+                    Toast.makeText(this, orphanError, Toast.LENGTH_LONG).show();
+                    return; // Chặn lại không cho thanh toán!
+                }
+
                 ArrayList<Integer> seatIdsList = new ArrayList<>();
                 StringBuilder seatNamesSb = new StringBuilder();
                 for (int i = 0; i < selectedSeats.size(); i++) {
@@ -463,6 +449,96 @@ public class SelectSeatActivity extends AppCompatActivity {
         }
     }
 
+    /** Kiểm tra 3 Quy Tắc Chống Ghế Lẻ (Anti-Orphan Single-Seat Rules) trên từng hàng ghế */
+    private String validateSingleOrphanSeats() {
+        if (selectedSeats.isEmpty() || allRoomSeats == null || allRoomSeats.isEmpty()) {
+            return null;
+        }
+
+        // 1. Gom nhóm tất cả ghế trong phòng theo Hàng (A, B, C, D, E...)
+        Map<String, List<SeatItem>> seatMapByRow = new LinkedHashMap<>();
+        for (SeatItem seat : allRoomSeats) {
+            String seatName = seat.getSeatName();
+            if (seatName != null && !seatName.isEmpty()) {
+                String rowLetter = seatName.replaceAll("[0-9]", "").trim();
+                if (!seatMapByRow.containsKey(rowLetter)) {
+                    seatMapByRow.put(rowLetter, new ArrayList<>());
+                }
+                seatMapByRow.get(rowLetter).add(seat);
+            }
+        }
+
+        Set<Integer> selectedSeatIds = new HashSet<>();
+        for (SelectedSeatInfo info : selectedSeats) {
+            selectedSeatIds.add(info.seatId);
+        }
+
+        // 2. Duyệt qua từng hàng ghế để kiểm tra 3 quy tắc
+        for (Map.Entry<String, List<SeatItem>> entry : seatMapByRow.entrySet()) {
+            List<SeatItem> rowSeats = entry.getValue();
+
+            Collections.sort(rowSeats, (s1, s2) -> {
+                int num1 = extractSeatNumber(s1.getSeatName());
+                int num2 = extractSeatNumber(s2.getSeatName());
+                return Integer.compare(num1, num2);
+            });
+
+            int size = rowSeats.size();
+            if (size == 0) continue;
+
+            int[] status = new int[size];
+            for (int i = 0; i < size; i++) {
+                SeatItem s = rowSeats.get(i);
+                if (s.isBooked()) {
+                    status[i] = 1; // BOOKED
+                } else if (selectedSeatIds.contains(s.getSeatId())) {
+                    status[i] = 2; // SELECTED
+                } else {
+                    status[i] = 0; // EMPTY
+                }
+            }
+
+            // --- QUY TẮC 1: Không để trống 1 ghế ở giữa 2 ghế đang chọn ---
+            for (int i = 1; i < size - 1; i++) {
+                if (status[i] == 0 && status[i - 1] == 2 && status[i + 1] == 2) {
+                    return "Không thể đặt vé! Ghế " + rowSeats.get(i).getSeatName() + " bị kẹp lẻ giữa 2 ghế bạn chọn. Vui lòng chọn ghế liền kề!";
+                }
+            }
+
+            // --- QUY TẮC 2: Không để trống 1 ghế sát lối đi / mép tường ---
+            if (size >= 2 && status[0] == 0 && status[1] == 2) {
+                return "Không thể đặt vé! Ghế sát lối đi " + rowSeats.get(0).getSeatName() + " bị bỏ trống 1 ghế lẻ. Vui lòng chọn luôn ghế sát mép!";
+            }
+            if (size >= 2 && status[size - 1] == 0 && status[size - 2] == 2) {
+                return "Không thể đặt vé! Ghế sát lối đi " + rowSeats.get(size - 1).getSeatName() + " bị bỏ trống 1 ghế lẻ. Vui lòng chọn luôn ghế sát mép!";
+            }
+
+            // --- QUY TẮC 3: Không để trống 1 ghế kẹp giữa ghế đã bán (BOOKED) và ghế đang chọn ---
+            for (int i = 1; i < size - 1; i++) {
+                if (status[i] == 0) {
+                    if (status[i - 1] == 1 && status[i + 1] == 2) {
+                        return "Không thể đặt vé! Ghế " + rowSeats.get(i).getSeatName() + " bị kẹp lẻ giữa ghế đã bán và ghế bạn chọn. Vui lòng chọn liền kề ghế đã bán!";
+                    }
+                    if (status[i - 1] == 2 && status[i + 1] == 1) {
+                        return "Không thể đặt vé! Ghế " + rowSeats.get(i).getSeatName() + " bị kẹp lẻ giữa ghế bạn chọn và ghế đã bán. Vui lòng chọn liền kề ghế đã bán!";
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private int extractSeatNumber(String seatName) {
+        if (seatName == null) return 0;
+        String digits = seatName.replaceAll("[^0-9]", "");
+        try {
+            return Integer.parseInt(digits);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     /** Mở BottomSheet Chọn Combo Bắp Nước Tải Động Từ API (`GET /api/snacks`) */
     private void showComboDialog() {
         BottomSheetDialog bottomSheetDialog = new BottomSheetDialog(this);
@@ -477,7 +553,6 @@ public class SelectSeatActivity extends AppCompatActivity {
             rvSnacks.setLayoutManager(new LinearLayoutManager(this));
         }
 
-        // Gọi API `GET /api/snacks` lấy danh sách bắp nước từ MySQL Database
         ApiClient.getApiService().getSnacks().enqueue(new Callback<SnackResponse>() {
             @Override
             public void onResponse(Call<SnackResponse> call, Response<SnackResponse> response) {
@@ -488,7 +563,6 @@ public class SelectSeatActivity extends AppCompatActivity {
                     }
                     if (rvSnacks != null) {
                         SnackAdapter adapter = new SnackAdapter(SelectSeatActivity.this, snackList, () -> {
-                            // Tự động cộng tổng tiền bắp nước
                             calculateComboTotalFromList();
                         });
                         rvSnacks.setAdapter(adapter);
@@ -522,15 +596,13 @@ public class SelectSeatActivity extends AppCompatActivity {
         bottomSheetDialog.show();
     }
 
-    /** Tính tổng tiền bắp nước từ danh sách món đã chọn số lượng */
     private void calculateComboTotalFromList() {
         comboTotal = 0;
         for (Snack snack : snackList) {
             if (snack.getQuantity() > 0) {
-                comboTotal += (int) (snack.getPrice() * snack.getQuantity());
+                comboTotal += (snack.getPrice() * snack.getQuantity());
             }
         }
-        recalculateAndRefreshUI();
     }
 
     /** Mở BottomSheet Chọn Khuyến Mãi / Voucher Tải Động Từ API (`GET /api/promotions`) */
@@ -548,7 +620,6 @@ public class SelectSeatActivity extends AppCompatActivity {
             rvPromotions.setLayoutManager(new LinearLayoutManager(this));
         }
 
-        // Gọi API `GET /api/promotions` lấy danh sách khuyến mãi còn hạn từ MySQL Database
         ApiClient.getApiService().getPromotions().enqueue(new Callback<PromotionResponse>() {
             @Override
             public void onResponse(Call<PromotionResponse> call, Response<PromotionResponse> response) {
@@ -564,14 +635,12 @@ public class SelectSeatActivity extends AppCompatActivity {
                         });
                         rvPromotions.setAdapter(adapter);
                     }
-                } else {
-                    Toast.makeText(SelectSeatActivity.this, "Không thể tải danh sách khuyến mãi", Toast.LENGTH_SHORT).show();
                 }
             }
 
             @Override
             public void onFailure(Call<PromotionResponse> call, Throwable t) {
-                Toast.makeText(SelectSeatActivity.this, "Lỗi kết nối khuyến mãi: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                Toast.makeText(SelectSeatActivity.this, "Không thể tải mã giảm giá", Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -579,7 +648,7 @@ public class SelectSeatActivity extends AppCompatActivity {
             btnApplyInput.setOnClickListener(v -> {
                 String inputCode = etCodeInput.getText().toString().trim();
                 if (inputCode.isEmpty()) {
-                    Toast.makeText(SelectSeatActivity.this, "Vui lòng nhập mã khuyến mãi!", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(SelectSeatActivity.this, "Vui lòng nhập mã giảm giá!", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 applyPromotionFromApi(inputCode);
@@ -592,6 +661,28 @@ public class SelectSeatActivity extends AppCompatActivity {
         }
 
         bottomSheetDialog.show();
+    }
+
+    private void fetchPromotionDetailsForPending(String code) {
+        ApiClient.getApiService().getPromotions().enqueue(new Callback<PromotionResponse>() {
+            @Override
+            public void onResponse(Call<PromotionResponse> call, Response<PromotionResponse> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                    for (Promotion p : response.body().getDuLieu()) {
+                        if (p.getCode() != null && p.getCode().equalsIgnoreCase(code)) {
+                            pendingMinOrderValue = p.getMinOrderValue();
+                            break;
+                        }
+                    }
+                    recalculateAndRefreshUI();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<PromotionResponse> call, Throwable t) {
+                // Ignore
+            }
+        });
     }
 
     /** Gọi API Tạm Tính Tiền & Giảm Giá (`POST /api/promotions/apply`) */
@@ -617,7 +708,6 @@ public class SelectSeatActivity extends AppCompatActivity {
 
                     Toast.makeText(SelectSeatActivity.this, "Áp dụng mã " + selectedVoucherCode + " thành công!", Toast.LENGTH_LONG).show();
                 } else {
-                    // Đọc câu thông báo lỗi chuẩn từ Backend (`chiTiet`)
                     try (ResponseBody errorBody = response.errorBody()) {
                         if (errorBody != null) {
                             String errJson = errorBody.string();
@@ -642,28 +732,6 @@ public class SelectSeatActivity extends AppCompatActivity {
             @Override
             public void onFailure(Call<ApplyPromotionResponse> call, Throwable t) {
                 Toast.makeText(SelectSeatActivity.this, "Lỗi kết nối khuyến mãi: " + t.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        });
-    }
-
-    private void fetchPromotionDetailsForPending(String code) {
-        ApiClient.getApiService().getPromotions().enqueue(new Callback<PromotionResponse>() {
-            @Override
-            public void onResponse(Call<PromotionResponse> call, Response<PromotionResponse> response) {
-                if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
-                    for (Promotion p : response.body().getDuLieu()) {
-                        if (p.getCode() != null && p.getCode().equalsIgnoreCase(code)) {
-                            pendingMinOrderValue = p.getMinOrderValue();
-                            break;
-                        }
-                    }
-                    recalculateAndRefreshUI();
-                }
-            }
-
-            @Override
-            public void onFailure(Call<PromotionResponse> call, Throwable t) {
-                // Ignore
             }
         });
     }
