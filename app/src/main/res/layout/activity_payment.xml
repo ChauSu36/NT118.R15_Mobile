@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F5FFFF"
+    android:background="#FFFFFF"
     android:fitsSystemWindows="true">
 
     <!-- ===== HEADER ===== -->
@@ -67,134 +67,7 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- ===== CHỌN PHƯƠNG THỨC THANH TOÁN (THU GỌN) ===== -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@drawable/bg_card_rounded"
-                android:padding="12dp"
-                android:layout_marginTop="10dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Chọn phương thức thanh toán"
-                    android:textColor="#000000"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="8dp" />
-
-                <!-- Chuyển khoản ngân hàng -->
-                <LinearLayout
-                    android:id="@+id/row_bank"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:background="@drawable/bg_option_card_selected"
-                    android:padding="10dp"
-                    android:layout_marginBottom="8dp"
-                    android:clickable="true"
-                    android:focusable="true">
-
-                    <ImageView
-                        android:id="@+id/iv_radio_bank"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:src="@drawable/ic_radio_selected" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:text="📱"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:id="@+id/tv_label_bank"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="Chuyển khoản ngân hàng"
-                        android:textColor="#D32F2F"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <!-- Thẻ ATM / Visa / Mastercard -->
-                <LinearLayout
-                    android:id="@+id/row_atm"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:background="@drawable/bg_option_card_unselected"
-                    android:padding="10dp"
-                    android:layout_marginBottom="8dp"
-                    android:clickable="true"
-                    android:focusable="true">
-
-                    <ImageView
-                        android:id="@+id/iv_radio_atm"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:src="@drawable/ic_radio_unselected" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:text="💳"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:id="@+id/tv_label_atm"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="Thẻ ATM / Visa / Mastercard"
-                        android:textColor="#424242"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <!-- Tiền mặt tại rạp -->
-                <LinearLayout
-                    android:id="@+id/row_cash"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:background="@drawable/bg_option_card_unselected"
-                    android:padding="10dp"
-                    android:clickable="true"
-                    android:focusable="true">
-
-                    <ImageView
-                        android:id="@+id/iv_radio_cash"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:src="@drawable/ic_radio_unselected" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:text="💵"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:id="@+id/tv_label_cash"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:text="Thanh toán tiền mặt trực tiếp tại rạp"
-                        android:textColor="#424242"
-                        android:textSize="13sp" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- ===== KHUNG MÃ QR (THU GỌN) ===== -->
+            <!-- ===== KHUNG MÃ QR VIETQR thanh toán ===== -->
             <LinearLayout
                 android:id="@+id/layout_qr_section"
                 android:layout_width="match_parent"
@@ -202,15 +75,15 @@
                 android:orientation="vertical"
                 android:gravity="center_horizontal"
                 android:background="@drawable/bg_card_qr_border"
-                android:padding="12dp"
-                android:layout_marginTop="10dp">
+                android:padding="16dp"
+                android:layout_marginTop="14dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Số tiền cần thanh toán"
                     android:textColor="#757575"
-                    android:textSize="12sp" />
+                    android:textSize="13sp" />
 
                 <TextView
                     android:id="@+id/tv_amount"
@@ -219,36 +92,38 @@
                     android:layout_marginTop="2dp"
                     android:text="279.000 đ"
                     android:textColor="#D32F2F"
-                    android:textSize="20sp"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginBottom="8dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="10dp"
                     android:background="#EEEEEE" />
 
-                <!-- Ô QR nhỏ gọn -->
+                <!-- Ô QR VietQR sinh động từ ZXing -->
                 <FrameLayout
-                    android:layout_width="130dp"
-                    android:layout_height="130dp">
+                    android:layout_width="200dp"
+                    android:layout_height="200dp"
+                    android:background="#FFFFFF"
+                    android:padding="6dp">
 
                     <ImageView
                         android:id="@+id/iv_qr_placeholder"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:scaleType="centerCrop"
-                        android:src="@drawable/qr_bank" />
+                        android:scaleType="fitCenter"
+                        android:contentDescription="VietQR Code" />
                 </FrameLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Quét mã QR bằng App Ngân hàng hoặc Ví"
+                    android:layout_marginTop="10dp"
+                    android:text="Quét mã QR bằng App Ngân hàng hoặc Ví MoMo"
                     android:textColor="#757575"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
 
                 <LinearLayout
                     android:id="@+id/layout_status"
@@ -257,25 +132,25 @@
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
                     android:background="@drawable/bg_status_pill_waiting"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="6dp"
-                    android:layout_marginTop="8dp">
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp"
+                    android:layout_marginTop="12dp">
 
                     <View
-                        android:layout_width="6dp"
-                        android:layout_height="6dp"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
                         android:background="@drawable/bg_dot_green" />
 
                     <TextView
                         android:id="@+id/tv_status"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
+                        android:layout_marginStart="8dp"
                         android:text="Đang chờ giao dịch..."
                         android:textColor="#2E7D32"
-                        android:textSize="12sp"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -283,22 +158,22 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginTop="8dp">
+                    android:layout_marginTop="12dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Nội dung: "
+                        android:text="Nội dung chuyển khoản: "
                         android:textColor="#616161"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
 
                     <TextView
                         android:id="@+id/tv_transfer_code"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="CQS279001"
+                        android:text="VE CQS 894840323619"
                         android:textColor="#D32F2F"
-                        android:textSize="11sp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>

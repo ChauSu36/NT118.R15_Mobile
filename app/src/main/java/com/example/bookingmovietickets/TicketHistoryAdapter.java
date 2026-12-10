@@ -7,12 +7,15 @@ import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.bumptech.glide.Glide;
 
 import java.util.List;
 
@@ -39,13 +42,24 @@ public class TicketHistoryAdapter extends RecyclerView.Adapter<TicketHistoryAdap
 
         holder.tvOrderCode.setText("Mã đơn: " + item.getOrderCode());
         holder.tvTicketStatus.setText(item.getStatus());
-        holder.tvSubType.setText(item.getSubType());
         holder.tvMovieTitle.setText(item.getMovieTitle());
         holder.tvCinemaName.setText("Rạp: " + item.getCinemaName());
         holder.tvShowtime.setText("Suất: " + item.getShowtime());
         holder.tvHallName.setText(item.getHallName());
         holder.tvSeats.setText(item.getSeats());
         holder.tvTotalPrice.setText(item.getTotalPrice());
+
+        // Tải poster phim qua Glide
+        if (item.getPosterUrl() != null && !item.getPosterUrl().isEmpty()) {
+            Glide.with(context)
+                    .load(item.getPosterUrl())
+                    .placeholder(R.color.color_poster_placeholder)
+                    .error(R.color.color_poster_placeholder)
+                    .centerCrop()
+                    .into(holder.ivPoster);
+        } else {
+            holder.ivPoster.setImageResource(R.color.color_poster_placeholder);
+        }
 
         // Đổi màu badge trạng thái
         if ("SẮP XEM".equalsIgnoreCase(item.getStatus())) {
@@ -66,6 +80,7 @@ public class TicketHistoryAdapter extends RecyclerView.Adapter<TicketHistoryAdap
         // Bấm Chi tiết vé & mã QR -> Mở TicketDetailActivity
         holder.btnDetailQr.setOnClickListener(v -> {
             Intent intent = new Intent(context, TicketDetailActivity.class);
+            intent.putExtra("EXTRA_BOOKING_ID", item.getBookingId());
             context.startActivity(intent);
             if (context instanceof AppCompatActivity) {
                 ((AppCompatActivity) context).overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
@@ -88,15 +103,16 @@ public class TicketHistoryAdapter extends RecyclerView.Adapter<TicketHistoryAdap
     }
 
     public static class TicketViewHolder extends RecyclerView.ViewHolder {
-        TextView tvOrderCode, tvTicketStatus, tvSubType, tvMovieTitle;
+        ImageView ivPoster;
+        TextView tvOrderCode, tvTicketStatus, tvMovieTitle;
         TextView tvCinemaName, tvShowtime, tvHallName, tvSeats, tvTotalPrice;
         TextView btnDetailQr, btnCancelTicket;
 
         public TicketViewHolder(@NonNull View itemView) {
             super(itemView);
+            ivPoster = itemView.findViewById(R.id.iv_ticket_poster);
             tvOrderCode = itemView.findViewById(R.id.tv_order_code);
             tvTicketStatus = itemView.findViewById(R.id.tv_ticket_status);
-            tvSubType = itemView.findViewById(R.id.tv_sub_type);
             tvMovieTitle = itemView.findViewById(R.id.tv_movie_title);
             tvCinemaName = itemView.findViewById(R.id.tv_cinema_name);
             tvShowtime = itemView.findViewById(R.id.tv_showtime);

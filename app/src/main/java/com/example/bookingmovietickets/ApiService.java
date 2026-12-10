@@ -9,6 +9,7 @@ import retrofit2.http.GET;
 import retrofit2.http.Header;
 import retrofit2.http.Multipart;
 import retrofit2.http.POST;
+import retrofit2.http.PUT;
 import retrofit2.http.Part;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
@@ -106,4 +107,26 @@ public interface ApiService {
 
     @POST("api/promotions/apply")
     Call<ApplyPromotionResponse> applyPromotion(@Body ApplyPromotionRequest request);
+
+    // ===== BỔ SUNG NGHỆP VỤ ĐẶT VÉ, PAYOS VIETQR & VÉ CỦA TÔI =====
+    @POST("api/bookings")
+    Call<CreateBookingResponse> createBooking(
+        @Header("Authorization") String token,
+        @Body CreateBookingRequest request
+    );
+
+    @GET("api/bookings/my-tickets")
+    Call<MyTicketsResponse> getMyTickets(@Header("Authorization") String token);
+
+    @GET("api/bookings/{id}")
+    Call<BookingDetailResponse> getBookingById(
+        @Header("Authorization") String token,
+        @Path("id") int bookingId
+    );
+
+    @PUT("api/bookings/{id}/cancel")
+    Call<BookingDetailResponse> cancelBooking(
+        @Header("Authorization") String token,
+        @Path("id") int bookingId
+    );
 }

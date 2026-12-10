@@ -51,4 +51,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.3.0")
     // WorkManager kiểm tra voucher ngầm định kỳ ngay cả khi tắt app
     implementation("androidx.work:work-runtime:2.9.0")
+    // ZXing sinh mã QR VietQR từ chuỗi payOS
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }

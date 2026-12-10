@@ -565,23 +565,9 @@ public class SelectCinemaActivity extends AppCompatActivity {
         }
     }
 
-    /** Tái sử dụng 100% hàm Dẫn đường Google Maps từ màn hình Rạp Chiếu (`CinemaActivity`) */
     private void launchGoogleMapsNavigation(Cinema cinema) {
-        if (cinema == null || cinema.getLatitude() == 0 || cinema.getLongitude() == 0) {
-            Toast.makeText(this, "Không có tọa độ rạp để dẫn đường", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        Uri navUri = Uri.parse("google.navigation:q=" + cinema.getLatitude() + "," + cinema.getLongitude() + "&mode=d");
-        Intent mapIntent = new Intent(Intent.ACTION_VIEW, navUri);
-        mapIntent.setPackage("com.google.android.apps.maps");
-
-        if (mapIntent.resolveActivity(getPackageManager()) != null) {
-            startActivity(mapIntent);
-        } else {
-            Uri webUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=" + cinema.getLatitude() + "," + cinema.getLongitude());
-            Intent webIntent = new Intent(Intent.ACTION_VIEW, webUri);
-            startActivity(webIntent);
+        if (cinema != null) {
+            MapUtils.launchGoogleMapsNavigation(this, cinema.getLatitude(), cinema.getLongitude());
         }
     }
 }

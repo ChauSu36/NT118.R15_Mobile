@@ -104,10 +104,11 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tv_success_movie_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
-                        android:text="LẬT MẶT 7: ONE WISH"
+                        android:text="Đang tải tên phim..."
                         android:textColor="#000000"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -140,10 +141,11 @@
                             android:textSize="11sp" />
 
                         <TextView
+                            android:id="@+id/tv_success_cinema_name"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="CQS Nguyễn Trãi"
+                            android:text="CQS Cinema"
                             android:textColor="#000000"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -163,10 +165,11 @@
                             android:textSize="11sp" />
 
                         <TextView
+                            android:id="@+id/tv_success_room_name"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Phòng 01"
+                            android:text="Phòng chiếu"
                             android:textColor="#000000"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -194,10 +197,11 @@
                             android:textSize="11sp" />
 
                         <TextView
+                            android:id="@+id/tv_success_showtime"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="18:30 • 30/09/2026"
+                            android:text="--:--"
                             android:textColor="#D32F2F"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -217,10 +221,11 @@
                             android:textSize="11sp" />
 
                         <TextView
+                            android:id="@+id/tv_success_seats"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="F5, F6 (VIP)"
+                            android:text="---"
                             android:textColor="#2E7D32"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -241,17 +246,19 @@
                     android:orientation="horizontal">
 
                     <TextView
+                        android:id="@+id/tv_success_ticket_label"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Tiền vé (2x Ghế VIP F5, F6):"
+                        android:text="Tiền vé:"
                         android:textColor="#424242"
                         android:textSize="12sp" />
 
                     <TextView
+                        android:id="@+id/tv_success_ticket_price"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="220.000 đ"
+                        android:text="0 đ"
                         android:textColor="#000000"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -264,17 +271,19 @@
                     android:orientation="horizontal">
 
                     <TextView
+                        android:id="@+id/tv_success_combo_label"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Tiền Combo Bắp Nước (1x Combo 2):"
+                        android:text="Tiền Bắp Nước:"
                         android:textColor="#424242"
                         android:textSize="12sp" />
 
                     <TextView
+                        android:id="@+id/tv_success_combo_price"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="+ 89.000 đ"
+                        android:text="0 đ"
                         android:textColor="#000000"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -287,17 +296,19 @@
                     android:orientation="horizontal">
 
                     <TextView
+                        android:id="@+id/tv_success_discount_label"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Mã giảm giá (CQS30K):"
+                        android:text="Mã giảm giá:"
                         android:textColor="#424242"
                         android:textSize="12sp" />
 
                     <TextView
+                        android:id="@+id/tv_success_discount_price"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="- 30.000 đ"
+                        android:text="0 đ"
                         android:textColor="#2E7D32"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -352,9 +363,10 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tv_success_total_price"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="279.000 đ"
+                        android:text="0 đ"
                         android:textColor="#D32F2F"
                         android:textSize="20sp"
                         android:textStyle="bold" />
@@ -368,7 +380,7 @@
                     android:layout_marginBottom="16dp"
                     android:background="@drawable/bg_dashed_line" />
 
-                <!-- MÃ QR -->
+                <!-- MÃ QR VÉ ĐIỆN TỬ -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -377,12 +389,16 @@
 
                     <FrameLayout
                         android:layout_width="150dp"
-                        android:layout_height="150dp">
+                        android:layout_height="150dp"
+                        android:background="#FFFFFF"
+                        android:padding="6dp">
 
-                        <View
+                        <ImageView
+                            android:id="@+id/iv_success_qr"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:background="@drawable/bg_qr_placeholder" />
+                            android:scaleType="fitCenter"
+                            android:contentDescription="Electronic Ticket QR Code" />
                     </FrameLayout>
 
                     <TextView

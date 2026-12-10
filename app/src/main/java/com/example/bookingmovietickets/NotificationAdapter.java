@@ -44,6 +44,7 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
 
         holder.tvTitle.setText(item.getTitle());
         holder.tvMessage.setText(item.getMessage());
+        holder.tvApplyNowLink.setText(item.getActionText());
 
         if (item.isExpiringSoon()) {
             holder.tvTime.setText("🔥 Còn " + item.getDaysLeft() + " ngày");
@@ -65,7 +66,7 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
             holder.imgIcon.setImageResource(R.color.color_poster_placeholder);
         }
 
-        // Bấm chữ "Áp dụng ngay >"
+        // Bấm chữ link hành động
         holder.tvApplyNowLink.setOnClickListener(v -> {
             if (listener != null) {
                 listener.onApplyClick(item);

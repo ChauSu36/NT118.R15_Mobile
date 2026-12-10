@@ -380,7 +380,7 @@ public class SelectSeatActivity extends AppCompatActivity {
 
                     recalculateAndRefreshUI();
                     if (!selectedVoucherCode.isEmpty()) {
-                        applyPromotionFromApi(selectedVoucherCode);
+                        applyPromotionFromApi(selectedVoucherCode, false);
                     }
                 });
 
@@ -416,35 +416,82 @@ public class SelectSeatActivity extends AppCompatActivity {
                     return;
                 }
 
-                // Kiểm tra 3 quy tắc chống ghế lẻ (Anti-Orphan Single-Seat Rules)
+                // 1. Kiểm tra 3 quy tắc chống ghế lẻ (Anti-Orphan Single-Seat Rules)
                 String orphanError = validateSingleOrphanSeats();
                 if (orphanError != null) {
                     Toast.makeText(this, orphanError, Toast.LENGTH_LONG).show();
                     return; // Chặn lại không cho thanh toán!
                 }
 
-                ArrayList<Integer> seatIdsList = new ArrayList<>();
-                StringBuilder seatNamesSb = new StringBuilder();
-                for (int i = 0; i < selectedSeats.size(); i++) {
-                    SelectedSeatInfo seat = selectedSeats.get(i);
+                // 2. Kiểm tra Đăng nhập & JWT Token
+                String jwtToken = SharedPrefManager.getInstance(this).getJwtToken();
+                if (jwtToken == null || jwtToken.isEmpty()) {
+                    Toast.makeText(this, "Vui lòng đăng nhập để tiến hành đặt vé!", Toast.LENGTH_SHORT).show();
+                    Intent loginIntent = new Intent(SelectSeatActivity.this, MainActivity.class);
+                    startActivity(loginIntent);
+                    return;
+                }
+
+                // 3. Đóng gói danh sách ghế chọn
+                List<Integer> seatIdsList = new ArrayList<>();
+                for (SelectedSeatInfo seat : selectedSeats) {
                     seatIdsList.add(seat.seatId);
-                    if (i > 0) seatNamesSb.append(", ");
-                    seatNamesSb.append(seat.name);
                 }
 
-                int finalTotal = ticketTotal + comboTotal - discountTotal;
-                if (finalTotal < 0) finalTotal = 0;
-
-                Intent intent = new Intent(SelectSeatActivity.this, PaymentActivity.class);
-                intent.putExtra("EXTRA_SHOWTIME_ID", currentShowtimeId);
-                intent.putIntegerArrayListExtra("EXTRA_SEAT_IDS", seatIdsList);
-                if (tvMovieTitle != null) {
-                    intent.putExtra("EXTRA_MOVIE_TITLE", tvMovieTitle.getText().toString());
+                // 4. Đóng gói danh sách bắp nước chọn
+                List<CreateBookingRequest.SnackRequestItem> snackRequestList = new ArrayList<>();
+                for (Snack snack : snackList) {
+                    if (snack.getQuantity() > 0) {
+                        snackRequestList.add(new CreateBookingRequest.SnackRequestItem(snack.getSnackId(), snack.getQuantity()));
+                    }
                 }
-                intent.putExtra("EXTRA_SEATS", seatNamesSb.toString());
-                intent.putExtra("EXTRA_TOTAL_PRICE", finalTotal);
-                startActivity(intent);
-                overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+
+                String promoCode = selectedVoucherCode.isEmpty() ? null : selectedVoucherCode;
+                CreateBookingRequest request = new CreateBookingRequest(currentShowtimeId, seatIdsList, snackRequestList, promoCode);
+
+                // 5. Gọi API `POST /api/bookings` tạo đơn khóa ghế & lấy mã VietQR từ Backend PayOS
+                ApiClient.getApiService().createBooking("Bearer " + jwtToken, request).enqueue(new Callback<CreateBookingResponse>() {
+                    @Override
+                    public void onResponse(Call<CreateBookingResponse> call, Response<CreateBookingResponse> response) {
+                        if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                            CreateBookingResponse.BookingData data = response.body().getDuLieu();
+
+                            Intent intent = new Intent(SelectSeatActivity.this, PaymentActivity.class);
+                            intent.putExtra("EXTRA_BOOKING_ID", data.getBookingId());
+                            intent.putExtra("EXTRA_ORDER_CODE", data.getOrderCode());
+                            intent.putExtra("EXTRA_MOVIE_TITLE", data.getMovieTitle());
+                            intent.putExtra("EXTRA_CINEMA_NAME", data.getCinemaName());
+                            intent.putExtra("EXTRA_ROOM_NAME", data.getRoomName());
+                            intent.putExtra("EXTRA_START_TIME", data.getStartTime());
+                            intent.putExtra("EXTRA_QR_CODE", data.getQrCode());
+                            intent.putExtra("EXTRA_CHECKOUT_URL", data.getCheckoutUrl());
+                            intent.putExtra("EXTRA_TOTAL_PRICE", (int) data.getTotalPrice());
+                            startActivity(intent);
+                            overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+                        } else {
+                            try (ResponseBody errorBody = response.errorBody()) {
+                                if (errorBody != null) {
+                                    String errJson = errorBody.string();
+                                    CreateBookingResponse errRes = new Gson().fromJson(errJson, CreateBookingResponse.class);
+                                    if (errRes != null && errRes.getChiTiet() != null) {
+                                        Toast.makeText(SelectSeatActivity.this, errRes.getChiTiet(), Toast.LENGTH_LONG).show();
+                                        if (response.code() == 409) {
+                                            loadSeatsFromApi(currentShowtimeId);
+                                        }
+                                        return;
+                                    }
+                                }
+                            } catch (Exception ignored) {}
+
+                            Toast.makeText(SelectSeatActivity.this, "Không thể tạo đơn đặt vé!", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Call<CreateBookingResponse> call, Throwable t) {
+                        Toast.makeText(SelectSeatActivity.this, "Lỗi kết nối đặt vé: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                });
             });
         }
     }
@@ -629,8 +676,15 @@ public class SelectSeatActivity extends AppCompatActivity {
                     promotionList.addAll(apiPromos);
 
                     if (rvPromotions != null) {
-                        PromotionAdapter adapter = new PromotionAdapter(SelectSeatActivity.this, promotionList, promo -> {
-                            applyPromotionFromApi(promo.getCode());
+                        PromotionAdapter adapter = new PromotionAdapter(SelectSeatActivity.this, promotionList, selectedVoucherCode, promo -> {
+                            if (selectedVoucherCode.equalsIgnoreCase(promo.getCode())) {
+                                selectedVoucherCode = "";
+                                discountTotal = 0;
+                                recalculateAndRefreshUI();
+                                Toast.makeText(SelectSeatActivity.this, "Đã hủy áp dụng mã giảm giá!", Toast.LENGTH_SHORT).show();
+                            } else {
+                                applyPromotionFromApi(promo.getCode(), true);
+                            }
                             bottomSheetDialog.dismiss();
                         });
                         rvPromotions.setAdapter(adapter);
@@ -651,7 +705,7 @@ public class SelectSeatActivity extends AppCompatActivity {
                     Toast.makeText(SelectSeatActivity.this, "Vui lòng nhập mã giảm giá!", Toast.LENGTH_SHORT).show();
                     return;
                 }
-                applyPromotionFromApi(inputCode);
+                applyPromotionFromApi(inputCode, true);
                 bottomSheetDialog.dismiss();
             });
         }
@@ -685,13 +739,19 @@ public class SelectSeatActivity extends AppCompatActivity {
         });
     }
 
-    /** Gọi API Tạm Tính Tiền & Giảm Giá (`POST /api/promotions/apply`) */
     private void applyPromotionFromApi(String code) {
+        applyPromotionFromApi(code, false);
+    }
+
+    /** Gọi API Tạm Tính Tiền & Giảm Giá (`POST /api/promotions/apply`) */
+    private void applyPromotionFromApi(String code, boolean showToast) {
         if (code == null || code.trim().isEmpty()) return;
 
         double orderTotal = ticketTotal + comboTotal;
         if (orderTotal <= 0) {
-            Toast.makeText(this, "Vui lòng chọn ghế hoặc bắp nước trước khi áp mã!", Toast.LENGTH_SHORT).show();
+            if (showToast) {
+                Toast.makeText(this, "Vui lòng chọn ghế hoặc bắp nước trước khi áp mã!", Toast.LENGTH_SHORT).show();
+            }
             return;
         }
 
@@ -706,14 +766,18 @@ public class SelectSeatActivity extends AppCompatActivity {
                     selectedVoucherCode = resData.getCode();
                     recalculateAndRefreshUI();
 
-                    Toast.makeText(SelectSeatActivity.this, "Áp dụng mã " + selectedVoucherCode + " thành công!", Toast.LENGTH_LONG).show();
+                    if (showToast) {
+                        Toast.makeText(SelectSeatActivity.this, "Áp dụng mã " + selectedVoucherCode + " thành công!", Toast.LENGTH_SHORT).show();
+                    }
                 } else {
                     try (ResponseBody errorBody = response.errorBody()) {
                         if (errorBody != null) {
                             String errJson = errorBody.string();
                             ApplyPromotionResponse errRes = new Gson().fromJson(errJson, ApplyPromotionResponse.class);
                             if (errRes != null && errRes.getChiTiet() != null) {
-                                Toast.makeText(SelectSeatActivity.this, errRes.getChiTiet(), Toast.LENGTH_LONG).show();
+                                if (showToast) {
+                                    Toast.makeText(SelectSeatActivity.this, errRes.getChiTiet(), Toast.LENGTH_LONG).show();
+                                }
                                 discountTotal = 0;
                                 selectedVoucherCode = "";
                                 recalculateAndRefreshUI();
@@ -722,7 +786,9 @@ public class SelectSeatActivity extends AppCompatActivity {
                         }
                     } catch (Exception ignored) {}
 
-                    Toast.makeText(SelectSeatActivity.this, "Mã khuyến mãi không hợp lệ!", Toast.LENGTH_SHORT).show();
+                    if (showToast) {
+                        Toast.makeText(SelectSeatActivity.this, "Mã khuyến mãi không hợp lệ!", Toast.LENGTH_SHORT).show();
+                    }
                     discountTotal = 0;
                     selectedVoucherCode = "";
                     recalculateAndRefreshUI();
@@ -731,7 +797,9 @@ public class SelectSeatActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(Call<ApplyPromotionResponse> call, Throwable t) {
-                Toast.makeText(SelectSeatActivity.this, "Lỗi kết nối khuyến mãi: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                if (showToast) {
+                    Toast.makeText(SelectSeatActivity.this, "Lỗi kết nối khuyến mãi: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                }
             }
         });
     }

@@ -100,6 +100,17 @@ public class HomeActivity extends AppCompatActivity {
                 ExistingPeriodicWorkPolicy.KEEP,
                 voucherWorkRequest
         );
+
+        PeriodicWorkRequest reminderWorkRequest = new PeriodicWorkRequest.Builder(
+                ShowtimeReminderWorker.class, 15, TimeUnit.MINUTES)
+                .setConstraints(constraints)
+                .build();
+
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                "ShowtimeReminderWork",
+                ExistingPeriodicWorkPolicy.KEEP,
+                reminderWorkRequest
+        );
     }
 
     @Override

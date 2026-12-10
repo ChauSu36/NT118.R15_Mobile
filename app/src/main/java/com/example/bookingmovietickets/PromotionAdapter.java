@@ -1,6 +1,7 @@
 package com.example.bookingmovietickets;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,11 +24,17 @@ public class PromotionAdapter extends RecyclerView.Adapter<PromotionAdapter.Prom
     private final Context context;
     private final List<Promotion> promotionList;
     private final OnPromotionClickListener listener;
+    private String appliedCode = "";
 
-    public PromotionAdapter(Context context, List<Promotion> promotionList, OnPromotionClickListener listener) {
+    public PromotionAdapter(Context context, List<Promotion> promotionList, String appliedCode, OnPromotionClickListener listener) {
         this.context = context;
         this.promotionList = promotionList;
+        this.appliedCode = appliedCode != null ? appliedCode : "";
         this.listener = listener;
+    }
+
+    public PromotionAdapter(Context context, List<Promotion> promotionList, OnPromotionClickListener listener) {
+        this(context, promotionList, "", listener);
     }
 
     @NonNull
@@ -44,6 +51,21 @@ public class PromotionAdapter extends RecyclerView.Adapter<PromotionAdapter.Prom
         holder.tvTitle.setText(promo.getTitle());
         holder.tvCode.setText("Mã: " + promo.getCode());
         holder.tvDesc.setText(promo.getDescription());
+
+        boolean isApplied = promo.getCode() != null && promo.getCode().equalsIgnoreCase(appliedCode);
+
+        if (holder.btnApply instanceof TextView) {
+            TextView btn = (TextView) holder.btnApply;
+            if (isApplied) {
+                btn.setText("HỦY ÁP DỤNG");
+                btn.setBackgroundResource(R.drawable.bg_button_outline_red);
+                btn.setTextColor(Color.parseColor("#D32F2F"));
+            } else {
+                btn.setText("ÁP DỤNG");
+                btn.setBackgroundResource(R.drawable.bg_btn_book_ticket);
+                btn.setTextColor(Color.WHITE);
+            }
+        }
 
         if (promo.getImageUrl() != null && !promo.getImageUrl().isEmpty()) {
             Glide.with(context)

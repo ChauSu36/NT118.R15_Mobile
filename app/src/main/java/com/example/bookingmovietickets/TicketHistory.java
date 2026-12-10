@@ -1,6 +1,7 @@
 package com.example.bookingmovietickets;
 
 public class TicketHistory {
+    private int bookingId;
     private String orderCode;
     private String movieTitle;
     private String cinemaName;
@@ -9,11 +10,12 @@ public class TicketHistory {
     private String seats;
     private String totalPrice;
     private String status; // "SẮP XEM", "ĐÃ XEM", "ĐÃ HỦY"
-    private String subType; // "2D Phụ đề"
+    private String posterUrl;
 
-    public TicketHistory(String orderCode, String movieTitle, String cinemaName,
+    public TicketHistory(int bookingId, String orderCode, String movieTitle, String cinemaName,
                          String showtime, String hallName, String seats,
-                         String totalPrice, String status, String subType) {
+                         String totalPrice, String status, String posterUrl) {
+        this.bookingId = bookingId;
         this.orderCode = orderCode;
         this.movieTitle = movieTitle;
         this.cinemaName = cinemaName;
@@ -22,9 +24,10 @@ public class TicketHistory {
         this.seats = seats;
         this.totalPrice = totalPrice;
         this.status = status;
-        this.subType = subType;
+        this.posterUrl = posterUrl;
     }
 
+    public int getBookingId() { return bookingId; }
     public String getOrderCode() { return orderCode; }
     public String getMovieTitle() { return movieTitle; }
     public String getCinemaName() { return cinemaName; }
@@ -33,5 +36,5 @@ public class TicketHistory {
     public String getSeats() { return seats; }
     public String getTotalPrice() { return totalPrice; }
     public String getStatus() { return status; }
-    public String getSubType() { return subType; }
+    public String getPosterUrl() { return posterUrl; }
 }
