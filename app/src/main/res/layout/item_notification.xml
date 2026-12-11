@@ -75,18 +75,41 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 2. LINK BẤM "Áp dụng ngay >" (GIỐNG 100% ÁNH MẪU 2) -->
-    <TextView
-        android:id="@+id/tv_apply_now_link"
-        android:layout_width="wrap_content"
+    <!-- 2. BOTTOM ACTIONS CONTAINER (Link Action & Delete Text Button) -->
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:layout_marginStart="78dp"
-        android:text="Áp dụng ngay >"
-        android:textColor="#D32F2F"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        android:clickable="true"
-        android:focusable="true" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/tv_apply_now_link"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Áp dụng ngay >"
+            android:textColor="#D32F2F"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/btn_delete_notification"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:paddingStart="12dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="Xóa thông báo"
+            android:textColor="#757575"
+            android:textSize="12sp"
+            android:clickable="true"
+            android:focusable="true" />
+    </LinearLayout>
 
 </LinearLayout>

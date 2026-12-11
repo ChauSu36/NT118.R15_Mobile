@@ -26,6 +26,7 @@ public class SharedPrefManager {
     private static final String KEY_SENT_REMINDER_IDS = "SENT_REMINDER_IDS";
     private static final String KEY_SENT_VOUCHER_IDS = "SENT_VOUCHER_IDS";
     private static final String KEY_NOTIF_OCCURRED_PREFIX = "NOTIF_OCCURRED_";
+    private static final String KEY_DISMISSED_NOTIFS = "DISMISSED_NOTIFS";
 
     public static final String NOTIF_KEY_SUCCESS = "SUCCESS_";
     public static final String NOTIF_KEY_REMINDER = "REMINDER_";
@@ -51,6 +52,24 @@ public class SharedPrefManager {
 
     public boolean isShowtimeReminderEnabled() {
         return sharedPreferences.getBoolean(KEY_SHOWTIME_REMINDER, true);
+    }
+
+    public Set<String> getDismissedNotifs() {
+        return sharedPreferences.getStringSet(KEY_DISMISSED_NOTIFS, new HashSet<>());
+    }
+
+    public void dismissNotification(String uniqueKey) {
+        Set<String> set = new HashSet<>(sharedPreferences.getStringSet(KEY_DISMISSED_NOTIFS, new HashSet<>()));
+        set.add(uniqueKey);
+        sharedPreferences.edit().putStringSet(KEY_DISMISSED_NOTIFS, set).apply();
+    }
+
+    public long getNotificationOccurred(String key, long defaultValue) {
+        return sharedPreferences.getLong(KEY_NOTIF_OCCURRED_PREFIX + key, defaultValue);
+    }
+
+    public void markNotificationOccurred(String key, long timestamp) {
+        sharedPreferences.edit().putLong(KEY_NOTIF_OCCURRED_PREFIX + key, timestamp).apply();
     }
 
     public boolean isSuccessPushSent(int bookingId) {
@@ -98,14 +117,6 @@ public class SharedPrefManager {
         Set<String> set = new HashSet<>(sharedPreferences.getStringSet(KEY_SENT_VOUCHER_IDS, new HashSet<>()));
         set.add(String.valueOf(promoId));
         sharedPreferences.edit().putStringSet(KEY_SENT_VOUCHER_IDS, set).apply();
-    }
-
-    public void markNotificationOccurred(String key, long timestamp) {
-        sharedPreferences.edit().putLong(KEY_NOTIF_OCCURRED_PREFIX + key, timestamp).apply();
-    }
-
-    public long getNotificationOccurred(String key, long fallback) {
-        return sharedPreferences.getLong(KEY_NOTIF_OCCURRED_PREFIX + key, fallback);
     }
 
     public void saveAvatarUrl(String avatarUrl) {

@@ -19,6 +19,7 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
 
     public interface OnNotificationClickListener {
         void onApplyClick(NotificationItem item);
+        void onDeleteClick(NotificationItem item, int position);
     }
 
     private final Context context;
@@ -69,6 +70,16 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
             holder.imgIcon.setImageResource(R.color.color_poster_placeholder);
         }
 
+        // Bấm dòng chữ "Xóa thông báo" ở góc dưới bên phải
+        holder.btnDelete.setOnClickListener(v -> {
+            if (listener != null) {
+                int adapterPos = holder.getAdapterPosition();
+                if (adapterPos != RecyclerView.NO_POSITION) {
+                    listener.onDeleteClick(item, adapterPos);
+                }
+            }
+        });
+
         // Bấm chữ link hành động
         holder.tvApplyNowLink.setOnClickListener(v -> {
             if (listener != null) {
@@ -91,11 +102,12 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
 
     static class NotificationViewHolder extends RecyclerView.ViewHolder {
         ImageView imgIcon;
-        TextView tvTitle, tvTime, tvMessage, tvApplyNowLink;
+        TextView tvTitle, tvTime, tvMessage, tvApplyNowLink, btnDelete;
 
         NotificationViewHolder(@NonNull View itemView) {
             super(itemView);
             imgIcon = itemView.findViewById(R.id.img_notification_icon);
+            btnDelete = itemView.findViewById(R.id.btn_delete_notification);
             tvTitle = itemView.findViewById(R.id.tv_notification_title);
             tvTime = itemView.findViewById(R.id.tv_notification_time);
             tvMessage = itemView.findViewById(R.id.tv_notification_message);

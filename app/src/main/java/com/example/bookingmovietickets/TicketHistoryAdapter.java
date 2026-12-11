@@ -1,6 +1,5 @@
 package com.example.bookingmovietickets;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -9,7 +8,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -65,16 +63,13 @@ public class TicketHistoryAdapter extends RecyclerView.Adapter<TicketHistoryAdap
         if ("SẮP XEM".equalsIgnoreCase(item.getStatus())) {
             holder.tvTicketStatus.setBackgroundResource(R.drawable.bg_badge_hot);
             holder.tvTicketStatus.setTextColor(Color.WHITE);
-            holder.btnCancelTicket.setVisibility(View.VISIBLE);
         } else if ("ĐÃ XEM".equalsIgnoreCase(item.getStatus())) {
             holder.tvTicketStatus.setBackgroundResource(R.drawable.bg_badge_rating);
             holder.tvTicketStatus.setTextColor(Color.WHITE);
-            holder.btnCancelTicket.setVisibility(View.GONE);
         } else {
             // ĐÃ HỦY
             holder.tvTicketStatus.setBackgroundResource(R.drawable.bg_button_outline);
             holder.tvTicketStatus.setTextColor(Color.GRAY);
-            holder.btnCancelTicket.setVisibility(View.GONE);
         }
 
         // Bấm Chi tiết vé & mã QR -> Mở TicketDetailActivity
@@ -86,15 +81,6 @@ public class TicketHistoryAdapter extends RecyclerView.Adapter<TicketHistoryAdap
                 ((AppCompatActivity) context).overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
             }
         });
-
-        // Bấm Hủy vé
-        holder.btnCancelTicket.setOnClickListener(v -> new AlertDialog.Builder(context)
-                .setTitle("Hủy vé xem phim")
-                .setMessage("Bạn có chắc muốn hủy vé đơn " + item.getOrderCode() + " không?")
-                .setNegativeButton("Không", null)
-                .setPositiveButton("Hủy vé", (dialog, which) ->
-                        Toast.makeText(context, "Đã gửi yêu cầu hủy vé " + item.getOrderCode(), Toast.LENGTH_SHORT).show())
-                .show());
     }
 
     @Override
@@ -106,7 +92,7 @@ public class TicketHistoryAdapter extends RecyclerView.Adapter<TicketHistoryAdap
         ImageView ivPoster;
         TextView tvOrderCode, tvTicketStatus, tvMovieTitle;
         TextView tvCinemaName, tvShowtime, tvHallName, tvSeats, tvTotalPrice;
-        TextView btnDetailQr, btnCancelTicket;
+        TextView btnDetailQr;
 
         public TicketViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -120,7 +106,6 @@ public class TicketHistoryAdapter extends RecyclerView.Adapter<TicketHistoryAdap
             tvSeats = itemView.findViewById(R.id.tv_seats);
             tvTotalPrice = itemView.findViewById(R.id.tv_total_price);
             btnDetailQr = itemView.findViewById(R.id.btn_detail_qr);
-            btnCancelTicket = itemView.findViewById(R.id.btn_cancel_ticket);
         }
     }
 }

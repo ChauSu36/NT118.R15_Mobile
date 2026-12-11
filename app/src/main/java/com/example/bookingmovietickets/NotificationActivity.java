@@ -85,16 +85,34 @@ public class NotificationActivity extends AppCompatActivity {
         rvNotifications = findViewById(R.id.rvNotifications);
         if (rvNotifications != null) {
             rvNotifications.setLayoutManager(new LinearLayoutManager(this));
-            adapter = new NotificationAdapter(this, notificationList, item -> {
-                if (item.isReminder()) {
-                    Intent intent = new Intent(this, BookingSuccessActivity.class);
-                    intent.putExtra("EXTRA_BOOKING_ID", item.getBookingId());
-                    startActivity(intent);
-                    overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
-                } else {
-                    SharedPrefManager.getInstance(this).setPendingVoucherCode(item.getCode());
-                    Toast.makeText(this, "Đã lưu mã " + item.getCode() + "! Hãy chọn ghế để áp dụng tự động.", Toast.LENGTH_LONG).show();
-                    openHome();
+            adapter = new NotificationAdapter(this, notificationList, new NotificationAdapter.OnNotificationClickListener() {
+                @Override
+                public void onApplyClick(NotificationItem item) {
+                    if (item.isReminder()) {
+                        Intent intent = new Intent(NotificationActivity.this, BookingSuccessActivity.class);
+                        intent.putExtra("EXTRA_BOOKING_ID", item.getBookingId());
+                        startActivity(intent);
+                        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+                    } else {
+                        SharedPrefManager.getInstance(NotificationActivity.this).setPendingVoucherCode(item.getCode());
+                        Toast.makeText(NotificationActivity.this, "Đã lưu mã " + item.getCode() + "! Hãy chọn ghế để áp dụng tự động.", Toast.LENGTH_LONG).show();
+                        openHome();
+                    }
+                }
+
+                @Override
+                public void onDeleteClick(NotificationItem item, int position) {
+                    String uniqueKey = item.getTitle() + "_" + item.getBookingId() + "_" + item.getCode();
+                    SharedPrefManager.getInstance(NotificationActivity.this).dismissNotification(uniqueKey);
+
+                    if (position >= 0 && position < notificationList.size()) {
+                        notificationList.remove(position);
+                        adapter.notifyItemRemoved(position);
+                    } else {
+                        notificationList.remove(item);
+                        adapter.notifyDataSetChanged();
+                    }
+                    Toast.makeText(NotificationActivity.this, "Đã xóa thông báo", Toast.LENGTH_SHORT).show();
                 }
             });
             rvNotifications.setAdapter(adapter);
@@ -179,6 +197,7 @@ public class NotificationActivity extends AppCompatActivity {
 
         SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
         Set<String> addedKeys = new HashSet<>();
+        Set<String> dismissedSet = SharedPrefManager.getInstance(this).getDismissedNotifs();
 
         for (BookingDetailResponse.BookingDetailData b : uniqueList) {
             if ("paid".equalsIgnoreCase(b.getStatus())) {
@@ -186,13 +205,14 @@ public class NotificationActivity extends AppCompatActivity {
                 long showtimeMs = parseIsoToMillis(b.getStartTime());
                 long bookingTimeMs = showtimeMs > 0 ? showtimeMs - TimeUnit.HOURS.toMillis(2) : System.currentTimeMillis();
 
-                // 1. Thêm thông báo "Đặt vé thành공"
-                String keySuccess = "SUCCESS_" + b.getBookingId();
-                if (!addedKeys.contains(keySuccess)) {
+                // 1. Thêm thông báo "Đặt vé thành công"
+                String successTitle = "🎉 ĐẶT VÉ THÀNH CÔNG";
+                String keySuccess = successTitle + "_" + b.getBookingId() + "_";
+                if (!addedKeys.contains(keySuccess) && !dismissedSet.contains(keySuccess)) {
                     addedKeys.add(keySuccess);
                     String successMsg = "Bạn đã thanh toán thành công vé xem phim \"" + b.getMovieTitle() + "\" tại " + b.getCinemaName() + "!";
                     NotificationItem successItem = new NotificationItem(
-                            "🎉 ĐẶT VÉ THÀNH CÔNG",
+                            successTitle,
                             successMsg,
                             "",
                             "Suất: " + formattedShowtime,
@@ -212,13 +232,14 @@ public class NotificationActivity extends AppCompatActivity {
                     try {
                         Date showtimeDate = parser.parse(b.getStartTime().substring(0, Math.min(b.getStartTime().length(), 19)));
                         if (showtimeDate != null) {
-                            String keyReminder = "REMINDER_" + b.getBookingId();
-                            if (!addedKeys.contains(keyReminder)) {
+                            String reminderTitle = "🎬 NHẮC LỊCH CHIẾU SẮP ĐẾN";
+                            String keyReminder = reminderTitle + "_" + b.getBookingId() + "_";
+                            if (!addedKeys.contains(keyReminder) && !dismissedSet.contains(keyReminder)) {
                                 addedKeys.add(keyReminder);
                                 long reminderTimestamp = showtimeDate.getTime() - TimeUnit.MINUTES.toMillis(30);
                                 String msg = "Phim \"" + b.getMovieTitle() + "\" sẽ khởi chiếu lúc " + formattedShowtime + " tại " + b.getCinemaName() + ". Hãy chuẩn bị ra rạp nhé!";
                                 NotificationItem reminderItem = new NotificationItem(
-                                        "🎬 NHẮC LỊCH CHIẾU SẮP ĐẾN",
+                                        reminderTitle,
                                         msg,
                                         "",
                                         "Suất: " + formattedShowtime,
@@ -287,19 +308,9 @@ public class NotificationActivity extends AppCompatActivity {
 
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
         Date today = new Date();
+        Set<String> dismissedSet = SharedPrefManager.getInstance(this).getDismissedNotifs();
 
         for (Promotion promo : promos) {
-            long promoAt = SharedPrefManager.getInstance(this).getNotificationOccurred(
-                    SharedPrefManager.NOTIF_KEY_VOUCHER + promo.getPromotionId(), 0L);
-            if (promoAt <= 0L) {
-                promoAt = parseDateToMillis(promo.getStartDate());
-                if (promoAt > today.getTime()) {
-                    promoAt = today.getTime();
-                }
-                SharedPrefManager.getInstance(this).markNotificationOccurred(
-                        SharedPrefManager.NOTIF_KEY_VOUCHER + promo.getPromotionId(), promoAt);
-            }
-
             try {
                 Date endDate = sdf.parse(promo.getEndDate());
                 long diffMs = endDate != null ? endDate.getTime() - today.getTime() : 0;
@@ -310,8 +321,12 @@ public class NotificationActivity extends AppCompatActivity {
 
                 String title = promo.getTitle() != null ? promo.getTitle().toUpperCase() : "TẶNG VOUCHER KHUYẾN MÃI";
                 String message = promo.getDescription();
+                String uniqueKey = title + "_-1_" + promo.getCode();
 
-                // Đặt voucher ở mốc thời gian trong quá khứ (ví dụ 1 tháng trước) để các vé đặt mới nhất luôn nằm trên voucher
+                if (dismissedSet.contains(uniqueKey)) {
+                    continue; // Đã bị xóa -> Bỏ qua
+                }
+
                 long voucherTimestamp = parseDateToMillis(promo.getStartDate());
                 if (voucherTimestamp <= 0L) voucherTimestamp = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(30);
 
@@ -323,8 +338,12 @@ public class NotificationActivity extends AppCompatActivity {
 
                 voucherNotifList.add(item);
             } catch (Exception e) {
+                String title = "TẶNG VOUCHER KHUYẾN MÃI";
+                String uniqueKey = title + "_-1_" + promo.getCode();
+                if (dismissedSet.contains(uniqueKey)) continue;
+
                 NotificationItem item = new NotificationItem(
-                        "TẶNG VOUCHER KHUYẾN MÃI", promo.getDescription(),
+                        title, promo.getDescription(),
                         promo.getCode(), promo.getEndDate(), 10, promo.getImageUrl(), false,
                         "Áp dụng ngay >", false, -1, System.currentTimeMillis() - TimeUnit.DAYS.toMillis(30)
                 );
@@ -340,7 +359,6 @@ public class NotificationActivity extends AppCompatActivity {
         notificationList.addAll(bookingNotifList);
         notificationList.addAll(voucherNotifList);
 
-        // Sắp xếp thuần túy theo mốc thời gian (occurredAt giảm dần - Mới nhất lên đầu)
         Collections.sort(notificationList, (n1, n2) -> Long.compare(n2.getOccurredAt(), n1.getOccurredAt()));
 
         if (adapter != null) {
@@ -364,7 +382,7 @@ public class NotificationActivity extends AppCompatActivity {
 
         if (findViewById(R.id.nav_notification) != null) {
             findViewById(R.id.nav_notification).setOnClickListener(v ->
-                    Toast.makeText(this, "End of Notification screen", Toast.LENGTH_SHORT).show());
+                    Toast.makeText(this, "Đang ở màn hình Thông báo", Toast.LENGTH_SHORT).show());
         }
 
         if (findViewById(R.id.nav_profile) != null) {
