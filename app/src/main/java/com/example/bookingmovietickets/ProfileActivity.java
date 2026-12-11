@@ -242,6 +242,10 @@ public class ProfileActivity extends AppCompatActivity {
                     String movieTitle = parts.length > 1 ? parts[1] : "xem phim";
                     if (!pref.isSuccessPushSent(bookingId)) {
                         pref.markSuccessPushSent(bookingId);
+                        String notifKey = SharedPrefManager.NOTIF_KEY_SUCCESS + bookingId;
+                        if (pref.getNotificationOccurred(notifKey, 0L) == 0L) {
+                            pref.markNotificationOccurred(notifKey, System.currentTimeMillis());
+                        }
                         sendSystemPushNotification(bookingId + 7000, "🎉 Đặt vé thành công!", "Bạn đã thanh toán thành công vé xem phim " + movieTitle + "!");
                     }
                 } catch (Exception ignored) {}
@@ -270,7 +274,11 @@ public class ProfileActivity extends AppCompatActivity {
                                         if (diffMs > 0 && diffMs <= thirtyMinsMs) {
                                             if (!pref.isReminderSent(b.getBookingId())) {
                                                 pref.markReminderSent(b.getBookingId());
-                                                sendSystemPushNotification(b.getBookingId() + 8888, "🎬 Sắp đến giờ chiếu phim!", "Phim \"" + b.getMovieTitle() + "\" tại " + b.getCinemaName() + " sắp khởi chiếu trong 30 phút tới!");
+                                                String notifKey = SharedPrefManager.NOTIF_KEY_REMINDER + b.getBookingId();
+                                                if (pref.getNotificationOccurred(notifKey, 0L) == 0L) {
+                                                    pref.markNotificationOccurred(notifKey, System.currentTimeMillis());
+                                                }
+                                                sendSystemPushNotification(b.getBookingId() + 8888, "🎬 Sắp đến giờ chiếu phim!", "Phim \"" + b.getMovieTitle() + "\" tại " + b.getCinemaName() + "\" sắp khởi chiếu trong 30 phút tới!");
                                             }
                                         }
                                     }

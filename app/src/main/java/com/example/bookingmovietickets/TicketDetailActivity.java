@@ -247,12 +247,12 @@ public class TicketDetailActivity extends AppCompatActivity {
             ivDetailPoster.setImageResource(R.color.color_poster_placeholder);
         }
 
-        // Vẽ mã QR điện tử bằng ZXing
-        String qrPayload = (data.getQrCode() != null && !data.getQrCode().isEmpty()) ? data.getQrCode() : ("CQS_ORDER_" + data.getOrderCode());
+        // Vẽ mã QR Vé Điện Tử nội bộ CQS Cinema bằng ZXing từ orderCode duy nhất trong Database
+        String ticketQrPayload = "CQS_TICKET_#" + (data.getOrderCode() > 0 ? data.getOrderCode() : data.getBookingId());
         if (ivDetailQr != null) {
             try {
                 BarcodeEncoder barcodeEncoder = new BarcodeEncoder();
-                Bitmap bitmap = barcodeEncoder.encodeBitmap(qrPayload, BarcodeFormat.QR_CODE, 400, 400);
+                Bitmap bitmap = barcodeEncoder.encodeBitmap(ticketQrPayload, BarcodeFormat.QR_CODE, 500, 500);
                 ivDetailQr.setImageBitmap(bitmap);
             } catch (Exception ignored) {}
         }

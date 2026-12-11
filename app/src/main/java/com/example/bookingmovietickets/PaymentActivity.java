@@ -5,6 +5,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
@@ -20,6 +21,7 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.graphics.Insets;
@@ -31,7 +33,10 @@ import com.google.zxing.BarcodeFormat;
 import com.journeyapps.barcodescanner.BarcodeEncoder;
 
 import java.text.DecimalFormat;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -76,12 +81,19 @@ public class PaymentActivity extends AppCompatActivity {
 
         readIntentData();
         bindViews();
-        displayData();
-        setupCancelButton();
-        startCountdown();
+        setupEvents();
 
-        // Khởi tạo Polling hỏi thăm trạng thái đơn vé từ Backend mỗi 3 giây
-        setupPolling();
+        // 1. Hiển thị thông tin tổng tiền và mã chuyển khoản ngay lập tức
+        displayPaymentInfo();
+
+        // 2. Tạo mã QR VietQR từ payload thanh toán qua ZXing
+        generateVietQrCode(qrCodePayload);
+
+        // 3. Khởi động bộ đếm ngược 10 phút hủy đơn
+        startCountdownTimer();
+
+        // 4. Bắt đầu Polling ngầm gọi API kiểm tra trạng thái thanh toán từ PayOS
+        startPaymentPolling();
     }
 
     private void readIntentData() {
@@ -92,8 +104,12 @@ public class PaymentActivity extends AppCompatActivity {
             totalPrice = intent.getIntExtra("EXTRA_TOTAL_PRICE", 0);
             qrCodePayload = intent.getStringExtra("EXTRA_QR_CODE");
             checkoutUrl = intent.getStringExtra("EXTRA_CHECKOUT_URL");
-            String title = intent.getStringExtra("EXTRA_MOVIE_TITLE");
-            if (title != null) movieTitle = title;
+            if (intent.hasExtra("EXTRA_MOVIE_TITLE")) {
+                movieTitle = intent.getStringExtra("EXTRA_MOVIE_TITLE");
+            }
+        }
+        if (qrCodePayload == null || qrCodePayload.isEmpty()) {
+            qrCodePayload = "CQS_ORDER_" + orderCode;
         }
     }
 
@@ -104,82 +120,34 @@ public class PaymentActivity extends AppCompatActivity {
         tvTransferCode = findViewById(R.id.tv_transfer_code);
         ivQrPlaceholder = findViewById(R.id.iv_qr_placeholder);
         btnCancelPayment = findViewById(R.id.btn_cancel_payment);
-
-        View layoutStatus = findViewById(R.id.layout_status);
-        if (layoutStatus != null) {
-            layoutStatus.setOnClickListener(v -> {
-                Toast.makeText(this, "Đang kiểm tra giao dịch với ngân hàng...", Toast.LENGTH_SHORT).show();
-                checkBookingStatusFromApi();
-            });
-        }
     }
 
-    private void displayData() {
+    private void displayPaymentInfo() {
         if (tvAmount != null) {
             tvAmount.setText(formatter.format(totalPrice) + " đ");
         }
         if (tvTransferCode != null) {
-            tvTransferCode.setText("VE CQS " + (orderCode > 0 ? orderCode : ""));
-        }
-
-        // Vẽ chuỗi qr_code từ PayOS thành ảnh QR VietQR bằng thư viện ZXing Embedded
-        if (qrCodePayload != null && !qrCodePayload.trim().isEmpty()) {
-            renderQrCodeBitmap(qrCodePayload);
+            tvTransferCode.setText("VE CQS " + orderCode);
         }
     }
 
-    /** Sinh ảnh QR VietQR động từ chuỗi payload bằng thư viện ZXing */
-    private void renderQrCodeBitmap(String payload) {
-        if (payload == null || payload.trim().isEmpty() || ivQrPlaceholder == null) return;
-
+    private void generateVietQrCode(String payload) {
+        if (ivQrPlaceholder == null) return;
         try {
             BarcodeEncoder barcodeEncoder = new BarcodeEncoder();
-            Bitmap bitmap = barcodeEncoder.encodeBitmap(payload.trim(), BarcodeFormat.QR_CODE, 600, 600);
+            Bitmap bitmap = barcodeEncoder.encodeBitmap(payload, BarcodeFormat.QR_CODE, 500, 500);
             ivQrPlaceholder.setImageBitmap(bitmap);
-            ivQrPlaceholder.invalidate();
         } catch (Exception e) {
-            Log.e("ZXING_QR_ERROR", "Lỗi sinh mã QR VietQR: " + e.getMessage(), e);
+            Log.e("PaymentActivity", "Lỗi vẽ mã QR: " + e.getMessage());
         }
     }
 
-    private void setupCancelButton() {
-        if (btnCancelPayment != null) {
-            btnCancelPayment.setOnClickListener(v -> cancelBookingFromApi());
-        }
-    }
-
-    /** Gọi API `PUT /api/bookings/:id/cancel` khách chủ động hủy đơn để nhả ghế */
-    private void cancelBookingFromApi() {
-        String token = SharedPrefManager.getInstance(this).getJwtToken();
-        if (token == null || token.isEmpty() || bookingId == -1) {
-            finish();
-            return;
-        }
-
-        ApiClient.getApiService().cancelBooking("Bearer " + token, bookingId).enqueue(new Callback<BookingDetailResponse>() {
-            @Override
-            public void onResponse(Call<BookingDetailResponse> call, Response<BookingDetailResponse> response) {
-                stopPollingAndTimer();
-                Toast.makeText(PaymentActivity.this, "Đã hủy đơn đặt vé thành công!", Toast.LENGTH_SHORT).show();
-                finish();
-                overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
-            }
-
-            @Override
-            public void onFailure(Call<BookingDetailResponse> call, Throwable t) {
-                stopPollingAndTimer();
-                finish();
-            }
-        });
-    }
-
-    private void startCountdown() {
+    private void startCountdownTimer() {
         countDownTimer = new CountDownTimer(COUNTDOWN_MILLIS, 1000) {
             @Override
             public void onTick(long millisUntilFinished) {
-                long totalSeconds = millisUntilFinished / 1000;
-                long minutes = totalSeconds / 60;
-                long seconds = totalSeconds % 60;
+                long minutes = TimeUnit.MILLISECONDS.toMinutes(millisUntilFinished);
+                long seconds = TimeUnit.MILLISECONDS.toSeconds(millisUntilFinished) % 60;
                 if (tvCountdown != null) {
                     tvCountdown.setText(String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds));
                 }
@@ -188,29 +156,30 @@ public class PaymentActivity extends AppCompatActivity {
             @Override
             public void onFinish() {
                 if (tvCountdown != null) tvCountdown.setText("00:00");
-                stopPollingAndTimer();
-                Toast.makeText(PaymentActivity.this, "Hết thời gian giữ vé (10 phút). Ghế đã được nhả!", Toast.LENGTH_LONG).show();
+                if (tvStatus != null) {
+                    tvStatus.setText("Đơn hàng đã hết hạn thanh toán!");
+                    tvStatus.setTextColor(Color.parseColor("#D32F2F"));
+                }
+                Toast.makeText(PaymentActivity.this, "Đã hết thời gian thanh toán!", Toast.LENGTH_SHORT).show();
                 finish();
-                overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
             }
-        };
-        countDownTimer.start();
+        }.start();
     }
 
-    /** Bật Handler Polling mỗi 3 giây gọi API `GET /api/bookings/:id` kiểm tra status */
-    private void setupPolling() {
+    private void startPaymentPolling() {
         pollingRunnable = new Runnable() {
             @Override
             public void run() {
-                checkBookingStatusFromApi();
+                checkPaymentStatusFromBackend();
             }
         };
-        pollingHandler.postDelayed(pollingRunnable, 3000);
+        pollingHandler.postDelayed(pollingRunnable, 3000); // Poll mỗi 3 giây
     }
 
-    private void checkBookingStatusFromApi() {
+    private void checkPaymentStatusFromBackend() {
+        if (bookingId == -1) return;
         String token = SharedPrefManager.getInstance(this).getJwtToken();
-        if (token == null || token.isEmpty() || bookingId == -1) return;
+        if (token == null || token.isEmpty()) return;
 
         ApiClient.getApiService().getBookingById("Bearer " + token, bookingId).enqueue(new Callback<BookingDetailResponse>() {
             @Override
@@ -219,18 +188,20 @@ public class PaymentActivity extends AppCompatActivity {
                     BookingDetailResponse.BookingDetailData detail = response.body().getDuLieu();
                     String status = detail.getStatus();
 
-                    // Tự động bổ sung mã QR nếu lúc đầu chưa nạp kịp
-                    if (detail.getQrCode() != null && !detail.getQrCode().isEmpty() && (qrCodePayload == null || qrCodePayload.isEmpty())) {
-                        qrCodePayload = detail.getQrCode();
-                        renderQrCodeBitmap(qrCodePayload);
-                    }
-
                     if ("paid".equalsIgnoreCase(status)) {
                         // Thanh toán thành công! Dừng Polling & Chuyển sang màn hình thành công
                         stopPollingAndTimer();
 
+                        String successKey = SharedPrefManager.NOTIF_KEY_SUCCESS + detail.getBookingId();
+                        if (SharedPrefManager.getInstance(PaymentActivity.this).getNotificationOccurred(successKey, 0L) == 0L) {
+                            SharedPrefManager.getInstance(PaymentActivity.this).markNotificationOccurred(successKey, System.currentTimeMillis());
+                        }
+
                         if (SharedPrefManager.getInstance(PaymentActivity.this).isShowtimeReminderEnabled()) {
                             sendSuccessNotification(detail.getMovieTitle());
+
+                            // BẮN NGAY LẬP TỨC THÔNG BÁO NHẮC LỊCH CHIẾU RA THANH TRẠNG THÁI NẾU TRONG VÒNG 30 PHÚT TỚI
+                            checkAndSendShowtimeReminderImmediate(detail);
                         } else {
                             SharedPrefManager.getInstance(PaymentActivity.this).addPendingSuccessNotif(detail.getBookingId(), detail.getMovieTitle());
                         }
@@ -278,7 +249,11 @@ public class PaymentActivity extends AppCompatActivity {
     }
 
     private void sendSuccessNotification(String title) {
-        if (!SharedPrefManager.getInstance(this).isShowtimeReminderEnabled()) {
+        SharedPrefManager pref = SharedPrefManager.getInstance(this);
+        if (pref.isSuccessPushSent(bookingId)) {
+            return; // Đơn này đã thông báo rồi -> không bắn lại
+        }
+        if (!pref.isShowtimeReminderEnabled()) {
             return; // Công tắc TẮT -> CHẶN NGAY không bắn thông báo đặt vé thành công ra thanh trạng thái!
         }
 
@@ -301,6 +276,61 @@ public class PaymentActivity extends AppCompatActivity {
         } catch (SecurityException ignored) {}
     }
 
+    private void checkAndSendShowtimeReminderImmediate(BookingDetailResponse.BookingDetailData detail) {
+        if (detail == null || detail.getStartTime() == null) return;
+        try {
+            SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+            Date showtimeDate = parser.parse(detail.getStartTime().substring(0, Math.min(detail.getStartTime().length(), 19)));
+            if (showtimeDate != null) {
+                long diffMs = showtimeDate.getTime() - System.currentTimeMillis();
+                long thirtyMinsMs = TimeUnit.MINUTES.toMillis(30);
+                if (diffMs > 0 && diffMs <= thirtyMinsMs) {
+                    String reminderKey = SharedPrefManager.NOTIF_KEY_REMINDER + detail.getBookingId();
+                    if (SharedPrefManager.getInstance(this).getNotificationOccurred(reminderKey, 0L) == 0L) {
+                        SharedPrefManager.getInstance(this).markNotificationOccurred(reminderKey, System.currentTimeMillis());
+                    }
+                    sendShowtimeReminderNotification(detail.getBookingId(), detail.getMovieTitle(), detail.getCinemaName());
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void sendShowtimeReminderNotification(int bookingId, String movieTitle, String cinemaName) {
+        if (!SharedPrefManager.getInstance(this).isShowtimeReminderEnabled()) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ActivityCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
+        }
+
+        Intent intent = new Intent(this, BookingSuccessActivity.class);
+        intent.putExtra("EXTRA_BOOKING_ID", bookingId);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                this, bookingId, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("🎬 Sắp đến giờ chiếu phim!")
+                .setContentText("Phim \"" + movieTitle + "\" tại " + cinemaName + " sắp khởi chiếu trong 30 phút tới!")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true);
+
+        NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
+        notificationManager.notify(bookingId + 8888, builder.build());
+    }
+
+    private void setupEvents() {
+        if (btnCancelPayment != null) {
+            btnCancelPayment.setOnClickListener(v -> {
+                Toast.makeText(this, "Đã hủy thanh toán đơn hàng", Toast.LENGTH_SHORT).show();
+                finish();
+            });
+        }
+    }
+
     private void stopPollingAndTimer() {
         if (pollingHandler != null && pollingRunnable != null) {
             pollingHandler.removeCallbacks(pollingRunnable);
@@ -313,6 +343,12 @@ public class PaymentActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        stopPollingAndTimer();
+        stopPollingAndTransaction();
+    }
+
+    private void stopPollingAndTransaction() {
+        if (pollingHandler != null && pollingRunnable != null) {
+            pollingHandler.removeCallbacks(pollingRunnable);
+        }
     }
 }

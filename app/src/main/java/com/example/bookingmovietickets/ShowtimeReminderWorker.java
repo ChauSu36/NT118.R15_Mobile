@@ -73,7 +73,11 @@ public class ShowtimeReminderWorker extends Worker {
     }
 
     private void sendSystemReminderNotification(Context context, int bookingId, String movieTitle, String cinemaName) {
-        if (!SharedPrefManager.getInstance(context).isShowtimeReminderEnabled()) {
+        SharedPrefManager pref = SharedPrefManager.getInstance(context);
+        if (pref.isReminderSent(bookingId)) {
+            return; // Đã nhắc đơn này rồi -> không bắn lại
+        }
+        if (!pref.isShowtimeReminderEnabled()) {
             return; // Công tắc TẮT -> Không bắn thông báo đẩy hệ thống
         }
 
@@ -99,5 +103,11 @@ public class ShowtimeReminderWorker extends Worker {
 
         NotificationManagerCompat notificationManager = NotificationManagerCompat.from(context);
         notificationManager.notify(bookingId + 8888, builder.build());
+
+        pref.markReminderSent(bookingId);
+        String notifKey = SharedPrefManager.NOTIF_KEY_REMINDER + bookingId;
+        if (pref.getNotificationOccurred(notifKey, 0L) == 0L) {
+            pref.markNotificationOccurred(notifKey, System.currentTimeMillis());
+        }
     }
 }

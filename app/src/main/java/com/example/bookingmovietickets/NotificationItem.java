@@ -11,8 +11,9 @@ public class NotificationItem {
     private String actionText;
     private boolean isReminder;
     private int bookingId;
+    private long occurredAt;
 
-    public NotificationItem(String title, String message, String code, String endDate, long daysLeft, String imageUrl, boolean isExpiringSoon, String actionText, boolean isReminder, int bookingId) {
+    public NotificationItem(String title, String message, String code, String endDate, long daysLeft, String imageUrl, boolean isExpiringSoon, String actionText, boolean isReminder, int bookingId, long occurredAt) {
         this.title = title;
         this.message = message;
         this.code = code;
@@ -23,10 +24,11 @@ public class NotificationItem {
         this.actionText = actionText != null ? actionText : "Áp dụng ngay >";
         this.isReminder = isReminder;
         this.bookingId = bookingId;
+        this.occurredAt = occurredAt;
     }
 
-    public NotificationItem(String title, String message, String code, String endDate, long daysLeft, String imageUrl, boolean isExpiringSoon) {
-        this(title, message, code, endDate, daysLeft, imageUrl, isExpiringSoon, "Áp dụng ngay >", false, -1);
+    public NotificationItem(String title, String message, String code, String endDate, long daysLeft, String imageUrl, boolean isExpiringSoon, long occurredAt) {
+        this(title, message, code, endDate, daysLeft, imageUrl, isExpiringSoon, "Áp dụng ngay >", false, -1, occurredAt);
     }
 
     public String getTitle() {
@@ -67,5 +69,9 @@ public class NotificationItem {
 
     public int getBookingId() {
         return bookingId;
+    }
+
+    public long getOccurredAt() {
+        return occurredAt;
     }
 }

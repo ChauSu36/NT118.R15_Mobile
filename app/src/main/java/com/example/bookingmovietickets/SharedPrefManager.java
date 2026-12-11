@@ -25,6 +25,11 @@ public class SharedPrefManager {
     private static final String KEY_SENT_SUCCESS_IDS = "SENT_SUCCESS_IDS";
     private static final String KEY_SENT_REMINDER_IDS = "SENT_REMINDER_IDS";
     private static final String KEY_SENT_VOUCHER_IDS = "SENT_VOUCHER_IDS";
+    private static final String KEY_NOTIF_OCCURRED_PREFIX = "NOTIF_OCCURRED_";
+
+    public static final String NOTIF_KEY_SUCCESS = "SUCCESS_";
+    public static final String NOTIF_KEY_REMINDER = "REMINDER_";
+    public static final String NOTIF_KEY_VOUCHER = "VOUCHER_";
 
     private static SharedPrefManager instance;
     private final SharedPreferences sharedPreferences;
@@ -93,6 +98,14 @@ public class SharedPrefManager {
         Set<String> set = new HashSet<>(sharedPreferences.getStringSet(KEY_SENT_VOUCHER_IDS, new HashSet<>()));
         set.add(String.valueOf(promoId));
         sharedPreferences.edit().putStringSet(KEY_SENT_VOUCHER_IDS, set).apply();
+    }
+
+    public void markNotificationOccurred(String key, long timestamp) {
+        sharedPreferences.edit().putLong(KEY_NOTIF_OCCURRED_PREFIX + key, timestamp).apply();
+    }
+
+    public long getNotificationOccurred(String key, long fallback) {
+        return sharedPreferences.getLong(KEY_NOTIF_OCCURRED_PREFIX + key, fallback);
     }
 
     public void saveAvatarUrl(String avatarUrl) {

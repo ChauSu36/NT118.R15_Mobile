@@ -18,6 +18,9 @@ import com.google.zxing.BarcodeFormat;
 import com.journeyapps.barcodescanner.BarcodeEncoder;
 
 import java.text.DecimalFormat;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -115,7 +118,7 @@ public class BookingSuccessActivity extends AppCompatActivity {
         if (tvMovieTitle != null) tvMovieTitle.setText(data.getMovieTitle());
         if (tvCinemaName != null) tvCinemaName.setText(data.getCinemaName());
         if (tvRoomName != null) tvRoomName.setText(data.getRoomName());
-        if (tvShowtime != null) tvShowtime.setText(data.getStartTime());
+        if (tvShowtime != null) tvShowtime.setText(formatShowtimeString(data.getStartTime()));
 
         // Ghế ngồi
         StringBuilder seatsSb = new StringBuilder();
@@ -159,15 +162,30 @@ public class BookingSuccessActivity extends AppCompatActivity {
             tvTotalPrice.setText(formatter.format(data.getTotalPrice()) + " đ");
         }
 
-        // Vẽ mã QR điện tử bằng ZXing từ qr_code hoặc order_code
-        String qrPayload = (data.getQrCode() != null && !data.getQrCode().isEmpty()) ? data.getQrCode() : ("CQS_ORDER_" + data.getOrderCode());
+        // Vẽ mã QR Vé Điện Tử nội bộ CQS Cinema bằng ZXing từ orderCode duy nhất trong Database
+        String ticketQrPayload = "CQS_TICKET_#" + (data.getOrderCode() > 0 ? data.getOrderCode() : data.getBookingId());
         if (ivSuccessQr != null) {
             try {
                 BarcodeEncoder barcodeEncoder = new BarcodeEncoder();
-                Bitmap bitmap = barcodeEncoder.encodeBitmap(qrPayload, BarcodeFormat.QR_CODE, 400, 400);
+                Bitmap bitmap = barcodeEncoder.encodeBitmap(ticketQrPayload, BarcodeFormat.QR_CODE, 500, 500);
                 ivSuccessQr.setImageBitmap(bitmap);
             } catch (Exception ignored) {}
         }
+    }
+
+    private String formatShowtimeString(String isoDateStr) {
+        if (isoDateStr == null || isoDateStr.trim().isEmpty()) return "--:-- • --/--/----";
+        try {
+            SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+            Date date = parser.parse(isoDateStr.substring(0, Math.min(isoDateStr.length(), 19)));
+            if (date != null) {
+                SimpleDateFormat formatterDate = new SimpleDateFormat("HH:mm • dd/MM/yyyy", Locale.getDefault());
+                return formatterDate.format(date);
+            }
+        } catch (Exception e) {
+            return isoDateStr.replace("T", " ").replace(".000Z", "");
+        }
+        return isoDateStr;
     }
 
     private void setupEvents() {

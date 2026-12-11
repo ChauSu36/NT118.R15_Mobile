@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -50,6 +51,7 @@ public class VoucherCheckWorker extends Worker {
 
                 boolean hasNewVoucher = false;
                 StringBuilder newVoucherTitles = new StringBuilder();
+                List<Integer> newPromoIds = new ArrayList<>();
 
                 for (Promotion promo : promos) {
                     String promoIdStr = String.valueOf(promo.getPromotionId());
@@ -57,6 +59,7 @@ public class VoucherCheckWorker extends Worker {
                         // Phát hiện voucher hoàn toàn mới!
                         hasNewVoucher = true;
                         seenIds.add(promoIdStr);
+                        newPromoIds.add(promo.getPromotionId());
                         if (newVoucherTitles.length() > 0) newVoucherTitles.append(", ");
                         newVoucherTitles.append(promo.getTitle());
                     }
@@ -65,6 +68,16 @@ public class VoucherCheckWorker extends Worker {
                 if (hasNewVoucher) {
                     // Lưu lại danh sách ID đã thấy
                     prefs.edit().putString(KEY_SEEN_IDS, TextUtils.join(",", seenIds)).apply();
+
+                    if (SharedPrefManager.getInstance(getApplicationContext()).isShowtimeReminderEnabled()) {
+                        long now = System.currentTimeMillis();
+                        for (Integer promoId : newPromoIds) {
+                            String notifKey = SharedPrefManager.NOTIF_KEY_VOUCHER + promoId;
+                            if (SharedPrefManager.getInstance(getApplicationContext()).getNotificationOccurred(notifKey, 0L) == 0L) {
+                                SharedPrefManager.getInstance(getApplicationContext()).markNotificationOccurred(notifKey, now);
+                            }
+                        }
+                    }
 
                     // Bắn thông báo đẩy ra thanh trạng thái ngay cả khi tắt app
                     triggerBackgroundPushNotification(getApplicationContext(), "🎁 Có ưu đãi mới: " + newVoucherTitles.toString());
@@ -82,7 +95,7 @@ public class VoucherCheckWorker extends Worker {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            CharSequence name = "Thông Báo Voucher & Khuyến Mãi CQS";
+            CharSequence name = "CQS CINEMA - Thông Báo Hệ Thống";
             String description = "Nhắc nhở voucher khuyến mãi sắp hết hạn và mới";
             int importance = NotificationManager.IMPORTANCE_DEFAULT;
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID, name, importance);
