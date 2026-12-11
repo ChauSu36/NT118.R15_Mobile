@@ -229,7 +229,11 @@ public class PaymentActivity extends AppCompatActivity {
                         // Thanh toán thành công! Dừng Polling & Chuyển sang màn hình thành công
                         stopPollingAndTimer();
 
-                        sendSuccessNotification(detail.getMovieTitle());
+                        if (SharedPrefManager.getInstance(PaymentActivity.this).isShowtimeReminderEnabled()) {
+                            sendSuccessNotification(detail.getMovieTitle());
+                        } else {
+                            SharedPrefManager.getInstance(PaymentActivity.this).addPendingSuccessNotif(detail.getBookingId(), detail.getMovieTitle());
+                        }
 
                         Intent intent = new Intent(PaymentActivity.this, BookingSuccessActivity.class);
                         intent.putExtra("EXTRA_BOOKING_ID", detail.getBookingId());
@@ -274,6 +278,10 @@ public class PaymentActivity extends AppCompatActivity {
     }
 
     private void sendSuccessNotification(String title) {
+        if (!SharedPrefManager.getInstance(this).isShowtimeReminderEnabled()) {
+            return; // Công tắc TẮT -> CHẶN NGAY không bắn thông báo đặt vé thành công ra thanh trạng thái!
+        }
+
         try {
             Intent intent = new Intent(this, TicketHistoryActivity.class);
             PendingIntent pendingIntent = PendingIntent.getActivity(
@@ -288,7 +296,8 @@ public class PaymentActivity extends AppCompatActivity {
                     .setAutoCancel(true);
 
             NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
-            notificationManager.notify(7777, builder.build());
+            notificationManager.notify(7777 + (bookingId > 0 ? bookingId : 0), builder.build());
+            SharedPrefManager.getInstance(this).markSuccessPushSent(bookingId);
         } catch (SecurityException ignored) {}
     }
 

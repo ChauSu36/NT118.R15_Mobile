@@ -77,6 +77,10 @@ public class VoucherCheckWorker extends Worker {
     }
 
     private void triggerBackgroundPushNotification(Context context, String message) {
+        if (!SharedPrefManager.getInstance(context).isShowtimeReminderEnabled()) {
+            return; // Công tắc TẮT -> CHẶN không cho bắn thông báo đẩy voucher ra thanh trạng thái
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             CharSequence name = "Thông Báo Voucher & Khuyến Mãi CQS";
             String description = "Nhắc nhở voucher khuyến mãi sắp hết hạn và mới";

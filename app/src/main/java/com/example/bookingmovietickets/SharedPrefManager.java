@@ -3,6 +3,9 @@ package com.example.bookingmovietickets;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public class SharedPrefManager {
 
     private static final String PREF_NAME = "UserSession";
@@ -17,6 +20,11 @@ public class SharedPrefManager {
     private static final String KEY_ROLE = "ROLE";
     private static final String KEY_JWT_TOKEN = "JWT_TOKEN";
     private static final String KEY_PENDING_VOUCHER = "PENDING_VOUCHER_CODE";
+    private static final String KEY_SHOWTIME_REMINDER = "SHOWTIME_REMINDER_ENABLED";
+    private static final String KEY_PENDING_SUCCESS_NOTIFS = "PENDING_SUCCESS_NOTIFS";
+    private static final String KEY_SENT_SUCCESS_IDS = "SENT_SUCCESS_IDS";
+    private static final String KEY_SENT_REMINDER_IDS = "SENT_REMINDER_IDS";
+    private static final String KEY_SENT_VOUCHER_IDS = "SENT_VOUCHER_IDS";
 
     private static SharedPrefManager instance;
     private final SharedPreferences sharedPreferences;
@@ -30,6 +38,61 @@ public class SharedPrefManager {
             instance = new SharedPrefManager(context);
         }
         return instance;
+    }
+
+    public void setShowtimeReminderEnabled(boolean enabled) {
+        sharedPreferences.edit().putBoolean(KEY_SHOWTIME_REMINDER, enabled).apply();
+    }
+
+    public boolean isShowtimeReminderEnabled() {
+        return sharedPreferences.getBoolean(KEY_SHOWTIME_REMINDER, true);
+    }
+
+    public boolean isSuccessPushSent(int bookingId) {
+        Set<String> set = sharedPreferences.getStringSet(KEY_SENT_SUCCESS_IDS, new HashSet<>());
+        return set.contains(String.valueOf(bookingId));
+    }
+
+    public void markSuccessPushSent(int bookingId) {
+        Set<String> set = new HashSet<>(sharedPreferences.getStringSet(KEY_SENT_SUCCESS_IDS, new HashSet<>()));
+        set.add(String.valueOf(bookingId));
+        sharedPreferences.edit().putStringSet(KEY_SENT_SUCCESS_IDS, set).apply();
+    }
+
+    public void addPendingSuccessNotif(int bookingId, String movieTitle) {
+        Set<String> set = new HashSet<>(sharedPreferences.getStringSet(KEY_PENDING_SUCCESS_NOTIFS, new HashSet<>()));
+        set.add(bookingId + ":::" + movieTitle);
+        sharedPreferences.edit().putStringSet(KEY_PENDING_SUCCESS_NOTIFS, set).apply();
+    }
+
+    public Set<String> getPendingSuccessNotifs() {
+        return sharedPreferences.getStringSet(KEY_PENDING_SUCCESS_NOTIFS, new HashSet<>());
+    }
+
+    public void clearPendingSuccessNotifs() {
+        sharedPreferences.edit().remove(KEY_PENDING_SUCCESS_NOTIFS).apply();
+    }
+
+    public boolean isReminderSent(int bookingId) {
+        Set<String> set = sharedPreferences.getStringSet(KEY_SENT_REMINDER_IDS, new HashSet<>());
+        return set.contains(String.valueOf(bookingId));
+    }
+
+    public void markReminderSent(int bookingId) {
+        Set<String> set = new HashSet<>(sharedPreferences.getStringSet(KEY_SENT_REMINDER_IDS, new HashSet<>()));
+        set.add(String.valueOf(bookingId));
+        sharedPreferences.edit().putStringSet(KEY_SENT_REMINDER_IDS, set).apply();
+    }
+
+    public boolean isVoucherSent(int promoId) {
+        Set<String> set = sharedPreferences.getStringSet(KEY_SENT_VOUCHER_IDS, new HashSet<>());
+        return set.contains(String.valueOf(promoId));
+    }
+
+    public void markVoucherSent(int promoId) {
+        Set<String> set = new HashSet<>(sharedPreferences.getStringSet(KEY_SENT_VOUCHER_IDS, new HashSet<>()));
+        set.add(String.valueOf(promoId));
+        sharedPreferences.edit().putStringSet(KEY_SENT_VOUCHER_IDS, set).apply();
     }
 
     public void saveAvatarUrl(String avatarUrl) {

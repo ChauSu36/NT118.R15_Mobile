@@ -24,9 +24,12 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import retrofit2.Call;
@@ -41,6 +44,8 @@ public class NotificationActivity extends AppCompatActivity {
     private RecyclerView rvNotifications;
     private NotificationAdapter adapter;
     private final List<NotificationItem> notificationList = new ArrayList<>();
+    private final List<NotificationItem> bookingNotifList = new ArrayList<>();
+    private final List<NotificationItem> voucherNotifList = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,13 +65,16 @@ public class NotificationActivity extends AppCompatActivity {
         bindViews();
         setupBottomNav();
 
-        // 1. Khởi tạo Notification Channel cho đẩy thông báo ra thanh trạng thái
         createNotificationChannel();
-
-        // 2. Xin quyền gửi thông báo trên Android 13+
         checkNotificationPermission();
 
-        // 3. Tải danh sách voucher từ API Backend & 4. Tải vé đặt để nhắc lịch chiếu 30 phút
+        fetchPromotionsAndNotify();
+        fetchMyBookingsForNotifications();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
         fetchPromotionsAndNotify();
         fetchMyBookingsForNotifications();
     }
@@ -77,7 +85,6 @@ public class NotificationActivity extends AppCompatActivity {
             rvNotifications.setLayoutManager(new LinearLayoutManager(this));
             adapter = new NotificationAdapter(this, notificationList, item -> {
                 if (item.isReminder()) {
-                    // Mở màn hình Chi tiết hóa đơn (BookingSuccessActivity)
                     Intent intent = new Intent(this, BookingSuccessActivity.class);
                     intent.putExtra("EXTRA_BOOKING_ID", item.getBookingId());
                     startActivity(intent);
@@ -115,7 +122,6 @@ public class NotificationActivity extends AppCompatActivity {
         }
     }
 
-    /** Gọi API `GET /api/promotions` nạp danh sách voucher thật & nhắc nhở sắp hết hạn */
     private void fetchPromotionsAndNotify() {
         ApiClient.getApiService().getPromotions().enqueue(new Callback<PromotionResponse>() {
             @Override
@@ -123,19 +129,16 @@ public class NotificationActivity extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
                     List<Promotion> promos = response.body().getDuLieu();
                     processPromotionsData(promos);
-                } else {
-                    Toast.makeText(NotificationActivity.this, "Không thể tải danh sách thông báo", Toast.LENGTH_SHORT).show();
                 }
             }
 
             @Override
             public void onFailure(Call<PromotionResponse> call, Throwable t) {
-                Toast.makeText(NotificationActivity.this, "Lỗi kết nối thông báo: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                // Ignore or log
             }
         });
     }
 
-    /** Gọi API `GET /api/bookings/my-tickets` kiểm tra suất chiếu sắp đến trong 30 phút */
     private void fetchMyBookingsForNotifications() {
         String token = SharedPrefManager.getInstance(this).getJwtToken();
         if (token == null || token.isEmpty()) return;
@@ -157,72 +160,83 @@ public class NotificationActivity extends AppCompatActivity {
     }
 
     private void processBookingsForNotifications(List<BookingDetailResponse.BookingDetailData> list) {
+        bookingNotifList.clear();
+        if (list == null || list.isEmpty()) {
+            mergeAndRefreshNotifications();
+            return;
+        }
+
+        // Sắp xếp đơn vé mới vừa thanh toán lên vị trí số 1 trên cùng (bookingId giảm dần)
+        Collections.sort(list, (b1, b2) -> Integer.compare(b2.getBookingId(), b1.getBookingId()));
+
         SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
         long now = System.currentTimeMillis();
         long thirtyMinsMs = TimeUnit.MINUTES.toMillis(30);
 
-        for (BookingDetailResponse.BookingDetailData b : list) {
-            if ("paid".equalsIgnoreCase(b.getStatus()) && b.getStartTime() != null) {
-                try {
-                    Date showtimeDate = parser.parse(b.getStartTime().substring(0, Math.min(b.getStartTime().length(), 19)));
-                    if (showtimeDate != null) {
-                        long diffMs = showtimeDate.getTime() - now;
-                        // Nếu suất chiếu trong khoảng từ bây giờ đến 30 phút nữa (0 < diffMs <= 30 phút)
-                        if (diffMs > 0 && diffMs <= thirtyMinsMs) {
-                            String msg = "Phim \"" + b.getMovieTitle() + "\" sẽ khởi chiếu lúc " + b.getStartTime() + " tại " + b.getCinemaName() + ". Hãy chuẩn bị ra rạp nhé!";
-                            NotificationItem reminderItem = new NotificationItem(
-                                    "🎬 NHẮC LỊCH CHIẾU SẮP ĐẾN",
-                                    msg,
-                                    "",
-                                    b.getStartTime(),
-                                    0,
-                                    b.getPosterUrl(),
-                                    true,
-                                    "Xem chi tiết hóa đơn >",
-                                    true,
-                                    b.getBookingId()
-                            );
-                            notificationList.add(0, reminderItem);
+        Set<String> addedKeys = new HashSet<>();
 
-                            // Bắn thông báo đẩy ra thanh trạng thái
-                            sendShowtimeReminderNotification(b.getBookingId(), b.getMovieTitle(), b.getCinemaName());
+        for (BookingDetailResponse.BookingDetailData b : list) {
+            if ("paid".equalsIgnoreCase(b.getStatus())) {
+                String keySuccess = "SUCCESS_" + b.getBookingId();
+
+                if (!addedKeys.contains(keySuccess)) {
+                    addedKeys.add(keySuccess);
+                    String successMsg = "Bạn đã thanh toán thành công vé xem phim \"" + b.getMovieTitle() + "\" tại " + b.getCinemaName() + "!";
+                    NotificationItem successItem = new NotificationItem(
+                            "🎉 ĐẶT VÉ THÀNH CÔNG",
+                            successMsg,
+                            "",
+                            b.getStartTime() != null ? b.getStartTime() : "Đã thanh toán",
+                            0,
+                            b.getPosterUrl(),
+                            false,
+                            "Xem chi tiết hóa đơn >",
+                            true,
+                            b.getBookingId()
+                    );
+                    bookingNotifList.add(successItem);
+                }
+
+                if (b.getStartTime() != null) {
+                    try {
+                        Date showtimeDate = parser.parse(b.getStartTime().substring(0, Math.min(b.getStartTime().length(), 19)));
+                        if (showtimeDate != null) {
+                            long diffMs = showtimeDate.getTime() - now;
+                            String keyReminder = "REMINDER_" + b.getBookingId();
+
+                            if (diffMs > 0 && diffMs <= thirtyMinsMs && !addedKeys.contains(keyReminder)) {
+                                addedKeys.add(keyReminder);
+                                String msg = "Phim \"" + b.getMovieTitle() + "\" sẽ khởi chiếu lúc " + b.getStartTime() + " tại " + b.getCinemaName() + ". Hãy chuẩn bị ra rạp nhé!";
+                                NotificationItem reminderItem = new NotificationItem(
+                                        "🎬 NHẮC LỊCH CHIẾU SẮP ĐẾN",
+                                        msg,
+                                        "",
+                                        b.getStartTime(),
+                                        0,
+                                        b.getPosterUrl(),
+                                        true,
+                                        "Xem chi tiết hóa đơn >",
+                                        true,
+                                        b.getBookingId()
+                                );
+                                bookingNotifList.add(reminderItem);
+                            }
                         }
-                    }
-                } catch (Exception ignored) {}
+                    } catch (Exception ignored) {}
+                }
             }
         }
 
-        if (adapter != null) {
-            adapter.notifyDataSetChanged();
-        }
+        mergeAndRefreshNotifications();
     }
 
-    private void sendShowtimeReminderNotification(int bookingId, String movieTitle, String cinemaName) {
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    private void processPromotionsData(List<Promotion> promos) {
+        voucherNotifList.clear();
+        if (promos == null || promos.isEmpty()) {
+            mergeAndRefreshNotifications();
             return;
         }
 
-        Intent intent = new Intent(this, BookingSuccessActivity.class);
-        intent.putExtra("EXTRA_BOOKING_ID", bookingId);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-                this, bookingId, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("🎬 Sắp đến giờ chiếu phim!")
-                .setContentText("Phim " + movieTitle + " tại " + cinemaName + " sắp khởi chiếu trong 30 phút tới!")
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setContentIntent(pendingIntent)
-                .setAutoCancel(true);
-
-        NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
-        notificationManager.notify(bookingId + 8888, builder.build());
-    }
-
-    /** Bóc tách ngày hết hạn `end_date`, tính số ngày còn lại và đẩy thông báo thanh trạng thái */
-    private void processPromotionsData(List<Promotion> promos) {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
         Date today = new Date();
 
@@ -243,60 +257,33 @@ public class NotificationActivity extends AppCompatActivity {
                         daysLeft, promo.getImageUrl(), isExpiringSoon
                 );
 
-                notificationList.add(item);
-
-                // Bắn thông báo đẩy thật ra thanh trạng thái điện thoại nếu voucher sắp hết hạn (<= 3 ngày)
-                if (isExpiringSoon) {
-                    sendSystemPushNotification(promo.getPromotionId(), promo.getCode(), promo.getTitle(), daysLeft);
-                }
-
+                voucherNotifList.add(item);
             } catch (Exception e) {
                 NotificationItem item = new NotificationItem(
                         "TẶNG VOUCHER KHUYẾN MÃI", promo.getDescription(),
                         promo.getCode(), promo.getEndDate(), 10, promo.getImageUrl(), false
                 );
-                notificationList.add(item);
+                voucherNotifList.add(item);
             }
         }
+
+        mergeAndRefreshNotifications();
+    }
+
+    /** Gộp danh sách vé mới nhất và voucher lại mà không bị xóa nhầm dữ liệu của nhau */
+    private synchronized void mergeAndRefreshNotifications() {
+        notificationList.clear();
+        notificationList.addAll(bookingNotifList);
+        notificationList.addAll(voucherNotifList);
 
         if (adapter != null) {
             adapter.notifyDataSetChanged();
         }
     }
 
-    /** Bắn thông báo đẩy thật ra thanh trạng thái (Status Bar Push Notification) */
-    private void sendSystemPushNotification(int notificationId, String code, String title, long daysLeft) {
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            return;
-        }
-
-        Intent intent = new Intent(this, NotificationActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-                this, notificationId, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("🔥 Mã " + code + " sắp hết hạn!")
-                .setContentText("Chỉ còn " + daysLeft + " ngày nữa! Dùng ngay " + title)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setContentIntent(pendingIntent)
-                .setAutoCancel(true);
-
-        NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
-        notificationManager.notify(notificationId, builder.build());
-    }
-
     private void setupBottomNav() {
         if (findViewById(R.id.nav_home) != null) {
-            findViewById(R.id.nav_home).setOnClickListener(v -> {
-                Intent intent = new Intent(this, HomeActivity.class);
-                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                startActivity(intent);
-                finish();
-                overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
-            });
+            findViewById(R.id.nav_home).setOnClickListener(v -> openHome());
         }
 
         if (findViewById(R.id.nav_cinema) != null) {

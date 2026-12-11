@@ -1,6 +1,7 @@
 package com.example.bookingmovietickets;
 
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
@@ -11,11 +12,29 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 import com.bumptech.glide.Glide;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class ProfileActivity extends AppCompatActivity {
 
@@ -177,12 +196,142 @@ public class ProfileActivity extends AppCompatActivity {
 
         SwitchCompat switchNotification = findViewById(R.id.switch_notification);
         if (switchNotification != null) {
+            boolean isEnabled = SharedPrefManager.getInstance(this).isShowtimeReminderEnabled();
+            switchNotification.setChecked(isEnabled);
+
             switchNotification.setOnCheckedChangeListener((buttonView, isChecked) -> {
-                Toast.makeText(this,
-                        isChecked ? "Đã BẬT thông báo nhắc lịch chiếu" : "Đã TẮT thông báo nhắc lịch chiếu",
-                        Toast.LENGTH_SHORT).show();
+                SharedPrefManager.getInstance(this).setShowtimeReminderEnabled(isChecked);
+                if (isChecked) {
+                    // XẢ VÀ BẮN TỨC THÌ TOÀN BỘ THÔNG BÁO NỢ (Đặt vé + Nhắc lịch 30p + Voucher)
+                    flushAndSendAllPendingPushNotifications();
+
+                    Constraints constraints = new Constraints.Builder()
+                            .setRequiredNetworkType(NetworkType.CONNECTED)
+                            .build();
+
+                    PeriodicWorkRequest reminderWorkRequest = new PeriodicWorkRequest.Builder(
+                            ShowtimeReminderWorker.class, 15, TimeUnit.MINUTES)
+                            .setConstraints(constraints)
+                            .build();
+
+                    WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                            "ShowtimeReminderWork",
+                            ExistingPeriodicWorkPolicy.KEEP,
+                            reminderWorkRequest
+                    );
+                    Toast.makeText(this, "Đã BẬT thông báo đẩy nhắc lịch chiếu trên thanh trạng thái", Toast.LENGTH_SHORT).show();
+                } else {
+                    WorkManager.getInstance(this).cancelUniqueWork("ShowtimeReminderWork");
+                    Toast.makeText(this, "Đã TẮT thông báo đẩy nhắc lịch chiếu trên thanh trạng thái", Toast.LENGTH_SHORT).show();
+                }
             });
         }
+    }
+
+    /** Xả và bắn tức thì 100% tất cả các thông báo chưa đọc ra thanh trạng thái ngay khoảnh khắc BẬT công tắc */
+    private void flushAndSendAllPendingPushNotifications() {
+        SharedPrefManager pref = SharedPrefManager.getInstance(this);
+
+        // 1. Bắn ngay các thông báo "Đặt vé thành công" nợ trong hàng chờ
+        Set<String> pendingSuccess = pref.getPendingSuccessNotifs();
+        if (pendingSuccess != null && !pendingSuccess.isEmpty()) {
+            for (String item : pendingSuccess) {
+                try {
+                    String[] parts = item.split(":::");
+                    int bookingId = Integer.parseInt(parts[0]);
+                    String movieTitle = parts.length > 1 ? parts[1] : "xem phim";
+                    if (!pref.isSuccessPushSent(bookingId)) {
+                        pref.markSuccessPushSent(bookingId);
+                        sendSystemPushNotification(bookingId + 7000, "🎉 Đặt vé thành công!", "Bạn đã thanh toán thành công vé xem phim " + movieTitle + "!");
+                    }
+                } catch (Exception ignored) {}
+            }
+            pref.clearPendingSuccessNotifs();
+        }
+
+        // 2. Kiểm tra & Bắn TỨC THÌ thông báo "Nhắc lịch chiếu 30 phút" (không cần mở trang Thông báo)
+        String token = pref.getJwtToken();
+        if (token != null && !token.isEmpty()) {
+            ApiClient.getApiService().getMyTickets("Bearer " + token).enqueue(new Callback<MyTicketsResponse>() {
+                @Override
+                public void onResponse(Call<MyTicketsResponse> call, Response<MyTicketsResponse> response) {
+                    if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                        List<BookingDetailResponse.BookingDetailData> list = response.body().getDuLieu();
+                        SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+                        long now = System.currentTimeMillis();
+                        long thirtyMinsMs = TimeUnit.MINUTES.toMillis(30);
+
+                        for (BookingDetailResponse.BookingDetailData b : list) {
+                            if ("paid".equalsIgnoreCase(b.getStatus()) && b.getStartTime() != null) {
+                                try {
+                                    Date showtimeDate = parser.parse(b.getStartTime().substring(0, Math.min(b.getStartTime().length(), 19)));
+                                    if (showtimeDate != null) {
+                                        long diffMs = showtimeDate.getTime() - now;
+                                        if (diffMs > 0 && diffMs <= thirtyMinsMs) {
+                                            if (!pref.isReminderSent(b.getBookingId())) {
+                                                pref.markReminderSent(b.getBookingId());
+                                                sendSystemPushNotification(b.getBookingId() + 8888, "🎬 Sắp đến giờ chiếu phim!", "Phim \"" + b.getMovieTitle() + "\" tại " + b.getCinemaName() + " sắp khởi chiếu trong 30 phút tới!");
+                                            }
+                                        }
+                                    }
+                                } catch (Exception ignored) {}
+                            }
+                        }
+                    }
+                }
+
+                @Override
+                public void onFailure(Call<MyTicketsResponse> call, Throwable t) {}
+            });
+        }
+
+        // 3. Kiểm tra & Bắn TỨC THÌ thông báo Voucher khuyến mãi (<= 3 ngày)
+        ApiClient.getApiService().getPromotions().enqueue(new Callback<PromotionResponse>() {
+            @Override
+            public void onResponse(Call<PromotionResponse> call, Response<PromotionResponse> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().getDuLieu() != null) {
+                    List<Promotion> promos = response.body().getDuLieu();
+                    SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+                    Date today = new Date();
+
+                    for (Promotion promo : promos) {
+                        try {
+                            Date endDate = sdf.parse(promo.getEndDate());
+                            long diffMs = endDate != null ? endDate.getTime() - today.getTime() : 0;
+                            long daysLeft = TimeUnit.MILLISECONDS.toDays(diffMs);
+                            if (daysLeft >= 0 && daysLeft <= 3) {
+                                if (!pref.isVoucherSent(promo.getPromotionId())) {
+                                    pref.markVoucherSent(promo.getPromotionId());
+                                    sendSystemPushNotification(promo.getPromotionId() + 9000, "🔥 Mã " + promo.getCode() + " sắp hết hạn!", "Chỉ còn " + daysLeft + " ngày nữa! Dùng ngay " + promo.getTitle());
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(Call<PromotionResponse> call, Throwable t) {}
+        });
+    }
+
+    private void sendSystemPushNotification(int notificationId, String title, String message) {
+        try {
+            Intent intent = new Intent(this, NotificationActivity.class);
+            PendingIntent pendingIntent = PendingIntent.getActivity(
+                    this, notificationId, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, "CQS_VOUCHER_CHANNEL")
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setContentTitle(title)
+                    .setContentText(message)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setContentIntent(pendingIntent)
+                    .setAutoCancel(true);
+
+            NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
+            notificationManager.notify(notificationId, builder.build());
+        } catch (SecurityException ignored) {}
     }
 
     private void setupLogout() {

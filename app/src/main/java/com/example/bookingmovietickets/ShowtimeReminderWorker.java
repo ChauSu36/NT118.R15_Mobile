@@ -33,6 +33,10 @@ public class ShowtimeReminderWorker extends Worker {
     @Override
     public Result doWork() {
         Context context = getApplicationContext();
+        if (!SharedPrefManager.getInstance(context).isShowtimeReminderEnabled()) {
+            return Result.success(); // Công tắc TẮT -> Không làm gì cả
+        }
+
         String token = SharedPrefManager.getInstance(context).getJwtToken();
         if (token == null || token.isEmpty()) {
             return Result.success();
@@ -69,6 +73,10 @@ public class ShowtimeReminderWorker extends Worker {
     }
 
     private void sendSystemReminderNotification(Context context, int bookingId, String movieTitle, String cinemaName) {
+        if (!SharedPrefManager.getInstance(context).isShowtimeReminderEnabled()) {
+            return; // Công tắc TẮT -> Không bắn thông báo đẩy hệ thống
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ActivityCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 return;
