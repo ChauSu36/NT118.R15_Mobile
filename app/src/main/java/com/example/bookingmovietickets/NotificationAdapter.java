@@ -47,14 +47,14 @@ public class NotificationAdapter extends RecyclerView.Adapter<NotificationAdapte
         holder.tvMessage.setText(item.getMessage());
         holder.tvApplyNowLink.setText(item.getActionText());
 
-        if (item.isExpiringSoon()) {
+        if (item.isReminder()) {
+            holder.tvTime.setText(item.getEndDate());
+            holder.tvTime.setTextColor(Color.parseColor("#D32F2F"));
+        } else if (item.isExpiringSoon()) {
             holder.tvTime.setText("🔥 Còn " + item.getDaysLeft() + " ngày");
             holder.tvTime.setTextColor(Color.parseColor("#D32F2F"));
-        } else if (item.isReminder()) {
-            holder.tvTime.setText(item.getEndDate());
-            holder.tvTime.setTextColor(Color.parseColor("#999999"));
         } else {
-            holder.tvTime.setText("Hạn: " + item.getEndDate());
+            holder.tvTime.setText(item.getEndDate());
             holder.tvTime.setTextColor(Color.parseColor("#999999"));
         }
 

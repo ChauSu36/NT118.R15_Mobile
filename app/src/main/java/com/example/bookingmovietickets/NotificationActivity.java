@@ -196,6 +196,9 @@ public class NotificationActivity extends AppCompatActivity {
         Collections.sort(uniqueList, (b1, b2) -> Integer.compare(b2.getBookingId(), b1.getBookingId()));
 
         SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+        long now = System.currentTimeMillis();
+        long thirtyMinsMs = TimeUnit.MINUTES.toMillis(30);
+
         Set<String> addedKeys = new HashSet<>();
         Set<String> dismissedSet = SharedPrefManager.getInstance(this).getDismissedNotifs();
 
@@ -203,13 +206,20 @@ public class NotificationActivity extends AppCompatActivity {
             if ("paid".equalsIgnoreCase(b.getStatus())) {
                 String formattedShowtime = formatShowtimeString(b.getStartTime());
                 long showtimeMs = parseIsoToMillis(b.getStartTime());
-                long bookingTimeMs = showtimeMs > 0 ? showtimeMs - TimeUnit.HOURS.toMillis(2) : System.currentTimeMillis();
 
                 // 1. Thêm thông báo "Đặt vé thành công"
                 String successTitle = "🎉 ĐẶT VÉ THÀNH CÔNG";
                 String keySuccess = successTitle + "_" + b.getBookingId() + "_";
                 if (!addedKeys.contains(keySuccess) && !dismissedSet.contains(keySuccess)) {
                     addedKeys.add(keySuccess);
+
+                    String successKey = SharedPrefManager.NOTIF_KEY_SUCCESS + b.getBookingId();
+                    long successAt = SharedPrefManager.getInstance(this).getNotificationOccurred(successKey, 0L);
+                    if (successAt <= 0L) {
+                        successAt = showtimeMs > 0L ? Math.min(showtimeMs - TimeUnit.MINUTES.toMillis(15), System.currentTimeMillis()) : System.currentTimeMillis();
+                        SharedPrefManager.getInstance(this).markNotificationOccurred(successKey, successAt);
+                    }
+
                     String successMsg = "Bạn đã thanh toán thành công vé xem phim \"" + b.getMovieTitle() + "\" tại " + b.getCinemaName() + "!";
                     NotificationItem successItem = new NotificationItem(
                             successTitle,
@@ -222,34 +232,44 @@ public class NotificationActivity extends AppCompatActivity {
                             "Xem chi tiết hóa đơn >",
                             true,
                             b.getBookingId(),
-                            bookingTimeMs
+                            successAt
                     );
                     bookingNotifList.add(successItem);
                 }
 
-                // 2. Thêm thông báo "Nhắc lịch chiếu sắp đến"
+                // 2. Thêm thông báo "Nhắc lịch chiếu sắp đến" (CHỈ HIỆN KHI THỜI GIAN CHIẾU - HIỆN TẠI <= 30 PHÚT HOẶC ĐÃ TỪNG NHẮC)
                 if (b.getStartTime() != null) {
                     try {
                         Date showtimeDate = parser.parse(b.getStartTime().substring(0, Math.min(b.getStartTime().length(), 19)));
                         if (showtimeDate != null) {
-                            String reminderTitle = "🎬 NHẮC LỊCH CHIẾU SẮP ĐẾN";
-                            String keyReminder = reminderTitle + "_" + b.getBookingId() + "_";
-                            if (!addedKeys.contains(keyReminder) && !dismissedSet.contains(keyReminder)) {
+                            long diffMs = showtimeDate.getTime() - now;
+                            String keyReminder = "REMINDER_" + b.getBookingId();
+                            String reminderKeyPrefs = SharedPrefManager.NOTIF_KEY_REMINDER + b.getBookingId();
+                            long existingReminderAt = SharedPrefManager.getInstance(this).getNotificationOccurred(reminderKeyPrefs, 0L);
+
+                            // Điều kiện chuẩn: Đã từng nhắc trước đó HOẶC hiện tại đang trong khoảng <= 30 phút nữa
+                            if ((existingReminderAt > 0L || (diffMs > 0 && diffMs <= thirtyMinsMs)) && !addedKeys.contains(keyReminder) && !dismissedSet.contains(keyReminder)) {
                                 addedKeys.add(keyReminder);
-                                long reminderTimestamp = showtimeDate.getTime() - TimeUnit.MINUTES.toMillis(30);
+
+                                long reminderAt = existingReminderAt > 0L ? existingReminderAt : showtimeDate.getTime() - thirtyMinsMs;
+                                if (existingReminderAt <= 0L) {
+                                    SharedPrefManager.getInstance(this).markNotificationOccurred(reminderKeyPrefs, reminderAt);
+                                }
+
+                                String label = formatRemainingTimeLabel(showtimeDate.getTime(), now, b.getStartTime());
                                 String msg = "Phim \"" + b.getMovieTitle() + "\" sẽ khởi chiếu lúc " + formattedShowtime + " tại " + b.getCinemaName() + ". Hãy chuẩn bị ra rạp nhé!";
                                 NotificationItem reminderItem = new NotificationItem(
-                                        reminderTitle,
+                                        "🎬 NHẮC LỊCH CHIẾU SẮP ĐẾN",
                                         msg,
                                         "",
-                                        "Suất: " + formattedShowtime,
+                                        label,
                                         0,
                                         b.getPosterUrl(),
-                                        true,
+                                        true, // isReminder = true
                                         "Xem chi tiết hóa đơn >",
                                         true,
                                         b.getBookingId(),
-                                        reminderTimestamp
+                                        reminderAt
                                 );
                                 bookingNotifList.add(reminderItem);
                             }
@@ -260,6 +280,37 @@ public class NotificationActivity extends AppCompatActivity {
         }
 
         mergeAndRefreshNotifications();
+    }
+
+    private String formatRemainingTimeLabel(long showtimeMs, long nowMs, String isoDateStr) {
+        long diffMs = showtimeMs - nowMs;
+        long mins = TimeUnit.MILLISECONDS.toMinutes(diffMs);
+        if (mins < 0) mins = 0;
+
+        String remainingStr;
+        if (mins < 60) {
+            remainingStr = mins + " phút";
+        } else {
+            long hours = mins / 60;
+            long remainMins = mins % 60;
+            if (remainMins == 0) {
+                remainingStr = hours + " giờ";
+            } else {
+                remainingStr = hours + " giờ " + remainMins + " phút";
+            }
+        }
+
+        String formattedDate = "--/--/----";
+        try {
+            SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+            Date date = parser.parse(isoDateStr.substring(0, Math.min(isoDateStr.length(), 19)));
+            if (date != null) {
+                SimpleDateFormat fmtDate = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+                formattedDate = fmtDate.format(date);
+            }
+        } catch (Exception ignored) {}
+
+        return "Còn: " + remainingStr + " • " + formattedDate;
     }
 
     private long parseIsoToMillis(String isoDateStr) {
@@ -324,7 +375,7 @@ public class NotificationActivity extends AppCompatActivity {
                 String uniqueKey = title + "_-1_" + promo.getCode();
 
                 if (dismissedSet.contains(uniqueKey)) {
-                    continue; // Đã bị xóa -> Bỏ qua
+                    continue;
                 }
 
                 long voucherTimestamp = parseDateToMillis(promo.getStartDate());
