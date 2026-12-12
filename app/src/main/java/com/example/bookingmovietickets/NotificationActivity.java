@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 
 import retrofit2.Call;
@@ -196,6 +197,7 @@ public class NotificationActivity extends AppCompatActivity {
         Collections.sort(uniqueList, (b1, b2) -> Integer.compare(b2.getBookingId(), b1.getBookingId()));
 
         SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+        parser.setTimeZone(TimeZone.getTimeZone("UTC"));
         long now = System.currentTimeMillis();
         long thirtyMinsMs = TimeUnit.MINUTES.toMillis(30);
 
@@ -237,7 +239,7 @@ public class NotificationActivity extends AppCompatActivity {
                     bookingNotifList.add(successItem);
                 }
 
-                // 2. Thêm thông báo "Nhắc lịch chiếu sắp đến" (CHỈ HIỆN KHI THỜI GIAN CHIẾU - HIỆN TẠI <= 30 PHÚT HOẶC ĐÃ TỪNG NHẮC)
+                // 2. Thêm thông báo "Nhắc lịch chiếu sắp đến" (CHỈ HIỆN KHI THỜI GIÁN CHIẾU - HIỆN TẠI <= 30 PHÚT HOẶC ĐÃ TỪNG NHẮC)
                 if (b.getStartTime() != null) {
                     try {
                         Date showtimeDate = parser.parse(b.getStartTime().substring(0, Math.min(b.getStartTime().length(), 19)));
@@ -303,6 +305,7 @@ public class NotificationActivity extends AppCompatActivity {
         String formattedDate = "--/--/----";
         try {
             SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+            parser.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date date = parser.parse(isoDateStr.substring(0, Math.min(isoDateStr.length(), 19)));
             if (date != null) {
                 SimpleDateFormat fmtDate = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
@@ -317,6 +320,7 @@ public class NotificationActivity extends AppCompatActivity {
         if (isoDateStr == null || isoDateStr.trim().isEmpty()) return 0L;
         try {
             SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+            parser.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date date = parser.parse(isoDateStr.substring(0, Math.min(isoDateStr.length(), 19)));
             return date != null ? date.getTime() : 0L;
         } catch (Exception e) {
@@ -328,6 +332,7 @@ public class NotificationActivity extends AppCompatActivity {
         if (isoDateStr == null || isoDateStr.trim().isEmpty()) return "--:-- • --/--/----";
         try {
             SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+            parser.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date date = parser.parse(isoDateStr.substring(0, Math.min(isoDateStr.length(), 19)));
             if (date != null) {
                 SimpleDateFormat formatterDate = new SimpleDateFormat("HH:mm • dd/MM/yyyy", Locale.getDefault());
@@ -348,6 +353,61 @@ public class NotificationActivity extends AppCompatActivity {
         } catch (Exception e) {
             return 0L;
         }
+    }
+
+    private long parseDateTimeToMillis(String dateTimeStr) {
+        if (dateTimeStr == null || dateTimeStr.trim().isEmpty()) return 0L;
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+            Date date = sdf.parse(dateTimeStr);
+            if (date != null) return date.getTime();
+        } catch (Exception ignored) {}
+
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+            Date date = sdf.parse(dateTimeStr.substring(0, Math.min(dateTimeStr.length(), 19)));
+            if (date != null) return date.getTime();
+        } catch (Exception ignored) {}
+
+        return parseDateToMillis(dateTimeStr);
+    }
+
+    private String formatDateTimeToVietnamese(String dateTimeStr, String fallbackDateStr) {
+        if (dateTimeStr != null && !dateTimeStr.trim().isEmpty()) {
+            try {
+                SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+                Date date = parser.parse(dateTimeStr);
+                if (date != null) {
+                    SimpleDateFormat formatter = new SimpleDateFormat("HH:mm • dd/MM/yyyy", Locale.getDefault());
+                    return formatter.format(date);
+                }
+            } catch (Exception ignored) {}
+
+            try {
+                SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
+                Date date = parser.parse(dateTimeStr.substring(0, Math.min(dateTimeStr.length(), 19)));
+                if (date != null) {
+                    SimpleDateFormat formatter = new SimpleDateFormat("HH:mm • dd/MM/yyyy", Locale.getDefault());
+                    return formatter.format(date);
+                }
+            } catch (Exception ignored) {}
+        }
+        return formatDateToVietnamese(fallbackDateStr);
+    }
+
+    private String formatDateToVietnamese(String dateStr) {
+        if (dateStr == null || dateStr.trim().isEmpty()) return "--/--/----";
+        try {
+            SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+            Date date = parser.parse(dateStr);
+            if (date != null) {
+                SimpleDateFormat formatter = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+                return formatter.format(date);
+            }
+        } catch (Exception e) {
+            return dateStr;
+        }
+        return dateStr;
     }
 
     private void processPromotionsData(List<Promotion> promos) {
@@ -378,11 +438,15 @@ public class NotificationActivity extends AppCompatActivity {
                     continue;
                 }
 
-                long voucherTimestamp = parseDateToMillis(promo.getStartDate());
-                if (voucherTimestamp <= 0L) voucherTimestamp = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(30);
+                // Định dạng hiển thị bao gồm cả GIỜ:PHÚT ĐĂNG THỰC TẾ (VD: "12:32 • 12/12/2026")
+                String displayDateTime = formatDateTimeToVietnamese(promo.getCreatedAt(), promo.getStartDate());
+                long voucherTimestamp = parseDateTimeToMillis(promo.getCreatedAt());
+                if (voucherTimestamp <= 0L) {
+                    voucherTimestamp = parseDateToMillis(promo.getStartDate());
+                }
 
                 NotificationItem item = new NotificationItem(
-                        title, message, promo.getCode(), promo.getEndDate(),
+                        title, message, promo.getCode(), displayDateTime,
                         daysLeft, promo.getImageUrl(), isExpiringSoon,
                         "Áp dụng ngay >", false, -1, voucherTimestamp
                 );
@@ -393,10 +457,16 @@ public class NotificationActivity extends AppCompatActivity {
                 String uniqueKey = title + "_-1_" + promo.getCode();
                 if (dismissedSet.contains(uniqueKey)) continue;
 
+                String displayDateTime = formatDateTimeToVietnamese(promo.getCreatedAt(), promo.getStartDate());
+                long voucherTimestamp = parseDateTimeToMillis(promo.getCreatedAt());
+                if (voucherTimestamp <= 0L) {
+                    voucherTimestamp = parseDateToMillis(promo.getStartDate());
+                }
+
                 NotificationItem item = new NotificationItem(
                         title, promo.getDescription(),
-                        promo.getCode(), promo.getEndDate(), 10, promo.getImageUrl(), false,
-                        "Áp dụng ngay >", false, -1, System.currentTimeMillis() - TimeUnit.DAYS.toMillis(30)
+                        promo.getCode(), displayDateTime, 10, promo.getImageUrl(), false,
+                        "Áp dụng ngay >", false, -1, voucherTimestamp
                 );
                 voucherNotifList.add(item);
             }
@@ -410,6 +480,7 @@ public class NotificationActivity extends AppCompatActivity {
         notificationList.addAll(bookingNotifList);
         notificationList.addAll(voucherNotifList);
 
+        // Sắp xếp thuần túy theo mốc thời gian (occurredAt giảm dần - Mới nhất lên đầu)
         Collections.sort(notificationList, (n1, n2) -> Long.compare(n2.getOccurredAt(), n1.getOccurredAt()));
 
         if (adapter != null) {

@@ -34,6 +34,9 @@ public class Promotion {
     @SerializedName("end_date")
     private String endDate;
 
+    @SerializedName("created_at")
+    private String createdAt;
+
     public int getPromotionId() {
         return promotionId;
     }
@@ -72,5 +75,9 @@ public class Promotion {
 
     public String getEndDate() {
         return endDate;
+    }
+
+    public String getCreatedAt() {
+        return createdAt;
     }
 }
