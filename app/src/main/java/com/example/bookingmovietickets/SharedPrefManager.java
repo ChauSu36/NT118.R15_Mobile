@@ -218,7 +218,19 @@ public class SharedPrefManager {
     }
 
     public void clearSession() {
-        sharedPreferences.edit().clear().apply();
+        sharedPreferences.edit()
+                .remove(KEY_USER_ID)
+                .remove(KEY_AVATAR_URL)
+                .remove(KEY_FULL_NAME)
+                .remove(KEY_EMAIL)
+                .remove(KEY_PHONE)
+                .remove(KEY_GENDER)
+                .remove(KEY_DOB)
+                .remove(KEY_ROLE)
+                .remove(KEY_JWT_TOKEN)
+                .remove(KEY_PENDING_VOUCHER)
+                .remove(KEY_PENDING_SUCCESS_NOTIFS)
+                .apply();
     }
 
     public boolean isLoggedIn() {

@@ -42,6 +42,12 @@ public class BookingDetailResponse {
         @SerializedName("start_time")
         private String startTime;
 
+        @SerializedName("created_at")
+        private String createdAt;
+
+        @SerializedName("paid_at")
+        private String paidAt;
+
         @SerializedName("status")
         private String status;
 
@@ -152,6 +158,14 @@ public class BookingDetailResponse {
 
         public String getStartTime() {
             return startTime;
+        }
+
+        public String getCreatedAt() {
+            return createdAt;
+        }
+
+        public String getPaidAt() {
+            return paidAt;
         }
 
         public String getStatus() {

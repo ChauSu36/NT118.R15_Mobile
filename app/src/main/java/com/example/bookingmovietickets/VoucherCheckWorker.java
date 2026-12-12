@@ -15,9 +15,13 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import retrofit2.Response;
@@ -49,17 +53,23 @@ public class VoucherCheckWorker extends Worker {
                     }
                 }
 
+                SharedPrefManager prefManager = SharedPrefManager.getInstance(getApplicationContext());
                 boolean hasNewVoucher = false;
                 StringBuilder newVoucherTitles = new StringBuilder();
                 List<Integer> newPromoIds = new ArrayList<>();
 
                 for (Promotion promo : promos) {
-                    String promoIdStr = String.valueOf(promo.getPromotionId());
-                    if (!seenIds.contains(promoIdStr)) {
-                        // Phát hiện voucher hoàn toàn mới!
+                    if (isVoucherExpired(promo.getEndDate())) {
+                        continue;
+                    }
+                    int promoId = promo.getPromotionId();
+                    String promoIdStr = String.valueOf(promoId);
+                    if (!seenIds.contains(promoIdStr) && !prefManager.isVoucherSent(promoId)) {
+                        // Phát hiện voucher hoàn toàn mới & chưa từng bắn!
                         hasNewVoucher = true;
                         seenIds.add(promoIdStr);
-                        newPromoIds.add(promo.getPromotionId());
+                        prefManager.markVoucherSent(promoId);
+                        newPromoIds.add(promoId);
                         if (newVoucherTitles.length() > 0) newVoucherTitles.append(", ");
                         newVoucherTitles.append(promo.getTitle());
                     }
@@ -86,6 +96,24 @@ public class VoucherCheckWorker extends Worker {
             return Result.success();
         } catch (Exception e) {
             return Result.retry();
+        }
+    }
+
+    private boolean isVoucherExpired(String endDateStr) {
+        if (endDateStr == null || endDateStr.trim().isEmpty()) return false;
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+            Date endDate = sdf.parse(endDateStr);
+            if (endDate == null) return false;
+            Calendar endOfDay = Calendar.getInstance();
+            endOfDay.setTime(endDate);
+            endOfDay.set(Calendar.HOUR_OF_DAY, 23);
+            endOfDay.set(Calendar.MINUTE, 59);
+            endOfDay.set(Calendar.SECOND, 59);
+            endOfDay.set(Calendar.MILLISECOND, 999);
+            return System.currentTimeMillis() > endOfDay.getTimeInMillis();
+        } catch (Exception e) {
+            return false;
         }
     }
 

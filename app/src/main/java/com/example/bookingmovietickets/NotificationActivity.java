@@ -32,7 +32,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 
 import retrofit2.Call;
@@ -197,7 +196,6 @@ public class NotificationActivity extends AppCompatActivity {
         Collections.sort(uniqueList, (b1, b2) -> Integer.compare(b2.getBookingId(), b1.getBookingId()));
 
         SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
-        parser.setTimeZone(TimeZone.getTimeZone("UTC"));
         long now = System.currentTimeMillis();
         long thirtyMinsMs = TimeUnit.MINUTES.toMillis(30);
 
@@ -215,19 +213,31 @@ public class NotificationActivity extends AppCompatActivity {
                 if (!addedKeys.contains(keySuccess) && !dismissedSet.contains(keySuccess)) {
                     addedKeys.add(keySuccess);
 
+                    String bookingTimeStr = (b.getPaidAt() != null && !b.getPaidAt().trim().isEmpty())
+                            ? b.getPaidAt()
+                            : b.getCreatedAt();
+                    long bookingTimeMs = parseDateTimeToMillis(bookingTimeStr);
+
                     String successKey = SharedPrefManager.NOTIF_KEY_SUCCESS + b.getBookingId();
-                    long successAt = SharedPrefManager.getInstance(this).getNotificationOccurred(successKey, 0L);
+                    long successAt = bookingTimeMs > 0L
+                            ? bookingTimeMs
+                            : SharedPrefManager.getInstance(this).getNotificationOccurred(successKey, 0L);
                     if (successAt <= 0L) {
                         successAt = showtimeMs > 0L ? Math.min(showtimeMs - TimeUnit.MINUTES.toMillis(15), System.currentTimeMillis()) : System.currentTimeMillis();
-                        SharedPrefManager.getInstance(this).markNotificationOccurred(successKey, successAt);
                     }
+                    SharedPrefManager.getInstance(this).markNotificationOccurred(successKey, successAt);
+
+                    String displayBookingTime = formatDateTimeToVietnamese(bookingTimeStr, null);
+                    String successTimeLabel = !"--/--/----".equals(displayBookingTime)
+                            ? displayBookingTime
+                            : "Đặt lúc: --:--";
 
                     String successMsg = "Bạn đã thanh toán thành công vé xem phim \"" + b.getMovieTitle() + "\" tại " + b.getCinemaName() + "!";
                     NotificationItem successItem = new NotificationItem(
                             successTitle,
                             successMsg,
                             "",
-                            "Suất: " + formattedShowtime,
+                            successTimeLabel,
                             0,
                             b.getPosterUrl(),
                             false,
@@ -305,7 +315,6 @@ public class NotificationActivity extends AppCompatActivity {
         String formattedDate = "--/--/----";
         try {
             SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
-            parser.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date date = parser.parse(isoDateStr.substring(0, Math.min(isoDateStr.length(), 19)));
             if (date != null) {
                 SimpleDateFormat fmtDate = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
@@ -320,7 +329,6 @@ public class NotificationActivity extends AppCompatActivity {
         if (isoDateStr == null || isoDateStr.trim().isEmpty()) return 0L;
         try {
             SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
-            parser.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date date = parser.parse(isoDateStr.substring(0, Math.min(isoDateStr.length(), 19)));
             return date != null ? date.getTime() : 0L;
         } catch (Exception e) {
@@ -332,7 +340,6 @@ public class NotificationActivity extends AppCompatActivity {
         if (isoDateStr == null || isoDateStr.trim().isEmpty()) return "--:-- • --/--/----";
         try {
             SimpleDateFormat parser = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault());
-            parser.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date date = parser.parse(isoDateStr.substring(0, Math.min(isoDateStr.length(), 19)));
             if (date != null) {
                 SimpleDateFormat formatterDate = new SimpleDateFormat("HH:mm • dd/MM/yyyy", Locale.getDefault());
@@ -424,6 +431,12 @@ public class NotificationActivity extends AppCompatActivity {
         for (Promotion promo : promos) {
             try {
                 Date endDate = sdf.parse(promo.getEndDate());
+                if (endDate != null) {
+                    long endOfDayMs = endDate.getTime() + TimeUnit.HOURS.toMillis(23) + TimeUnit.MINUTES.toMillis(59) + TimeUnit.SECONDS.toMillis(59);
+                    if (today.getTime() > endOfDayMs) {
+                        continue; // Voucher đã hết hạn -> không hiển thị và không bắn lên thanh trạng thái
+                    }
+                }
                 long diffMs = endDate != null ? endDate.getTime() - today.getTime() : 0;
                 long daysLeft = TimeUnit.MILLISECONDS.toDays(diffMs);
                 if (daysLeft < 0) daysLeft = 0;
@@ -438,11 +451,15 @@ public class NotificationActivity extends AppCompatActivity {
                     continue;
                 }
 
-                // Định dạng hiển thị bao gồm cả GIỜ:PHÚT ĐĂNG THỰC TẾ (VD: "12:32 • 12/12/2026")
                 String displayDateTime = formatDateTimeToVietnamese(promo.getCreatedAt(), promo.getStartDate());
                 long voucherTimestamp = parseDateTimeToMillis(promo.getCreatedAt());
                 if (voucherTimestamp <= 0L) {
                     voucherTimestamp = parseDateToMillis(promo.getStartDate());
+                }
+
+                // Tự động bắn thông báo đẩy ra thanh trạng thái TỨC THÌ khi phát hiện voucher mới trên app
+                if (!SharedPrefManager.getInstance(this).isVoucherSent(promo.getPromotionId())) {
+                    sendVoucherSystemPushNotification(promo.getPromotionId(), promo.getCode(), title);
                 }
 
                 NotificationItem item = new NotificationItem(
@@ -475,12 +492,38 @@ public class NotificationActivity extends AppCompatActivity {
         mergeAndRefreshNotifications();
     }
 
+    private void sendVoucherSystemPushNotification(int promoId, String code, String title) {
+        if (!SharedPrefManager.getInstance(this).isShowtimeReminderEnabled()) return;
+
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+
+        Intent intent = new Intent(this, NotificationActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                this, promoId + 9000, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("🎁 CQS CINEMA - Ưu Đãi Mới!")
+                .setContentText("Mã " + code + ": " + title)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true);
+
+        try {
+            NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
+            notificationManager.notify(promoId + 9000, builder.build());
+            SharedPrefManager.getInstance(this).markVoucherSent(promoId);
+        } catch (SecurityException ignored) {}
+    }
+
     private synchronized void mergeAndRefreshNotifications() {
         notificationList.clear();
         notificationList.addAll(bookingNotifList);
         notificationList.addAll(voucherNotifList);
 
-        // Sắp xếp thuần túy theo mốc thời gian (occurredAt giảm dần - Mới nhất lên đầu)
         Collections.sort(notificationList, (n1, n2) -> Long.compare(n2.getOccurredAt(), n1.getOccurredAt()));
 
         if (adapter != null) {
